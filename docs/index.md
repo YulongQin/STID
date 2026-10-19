@@ -208,7 +208,7 @@ following tutorials:
 ### Code availability
 
 - The version used in this study has been archived on
-  [Zenodo](https://doi.org/10.5281/zenodo.20353070).
+  [Zenodo](https://doi.org/10.5281/zenodo.22549311).
 - All analysis scripts required to reproduce the results presented in
   the article are available at the
   [article_code](https://github.com/YulongQin/STID/tree/main/article_code)
@@ -218,7 +218,12 @@ following tutorials:
 
 If you use STID in your research, please cite:
 
-Qin, Y., Peng, Y., Chen, Q., Chen, J., Ren, P., Deng, H., Wang, D., Liu,
-X., Ou, Z., Deng, Z., et al. *STID: A Standardized Spatial
-Transcriptomic Analysis Framework for Infectious Diseases*. bioRxiv
-(2026), 2026.05.24.727492. <https://doi.org/10.64898/2026.05.24.727492>
+- Qin et al., Standardizing spatial transcriptomic analysis for
+  infectious diseases with STID, Cell Reports Methods (2026),
+  <https://doi.org/10.1016/j.crmeth.2026.101642>
+
+- Qin, Y., Peng, Y., Chen, Q., Chen, J., Ren, P., Deng, H., Wang, D.,
+  Liu, X., Ou, Z., Deng, Z., et al. *STID: A Standardized Spatial
+  Transcriptomic Analysis Framework for Infectious Diseases*. bioRxiv
+  (2026), 2026.05.24.727492.
+  <https://doi.org/10.64898/2026.05.24.727492>

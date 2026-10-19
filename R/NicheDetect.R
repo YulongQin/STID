@@ -653,9 +653,34 @@ NicheDetect_Lasso <- function(STID_obj = NULL,
 
     #> Next Sample
     observeEvent(input$`Next Sample`, {
+      # 没有圈选 ROI 时，直接进入下一个 sample，不保存
+      if (is.null(values$polygons) || length(values$polygons) == 0) {
+        showNotification(
+          "No ROI selected. Moving to the next sample without saving.",
+          type = "message",
+          duration = 3
+        )
+        stopApp()
+        return()
+      }
+
+      # 有 ROI 时正常保存
       showNotification("Saving data before moving to next sample...")
-      save_lasso_result() # shiny中的代码是没有先后顺序的
-      stopApp()
+      ok <- tryCatch(
+        save_lasso_result(),
+        error = function(e) {
+          showNotification(
+            paste0("Failed to save: ", conditionMessage(e)),
+            type = "error",
+            duration = 8
+          )
+          FALSE
+        }
+      )
+
+      if (isTRUE(ok)) {
+        stopApp()
+      }
     })
 
     #> plot
@@ -1019,15 +1044,14 @@ NicheDetect_Lasso <- function(STID_obj = NULL,
     })
 
     #> Download
-    save_lasso_result <- function(){
-      i_now_time <- format(Sys.time(), "%Y%m%d_%H%M%S")
-
+    i_now_time <- format(Sys.time(), "%Y%m%d_%H%M%S")
+    save_lasso_result <- function(zipfile = NULL) {
       if (is.null(values$polygons) || length(values$polygons) == 0) {
         message_path <- file.path(output_dir, paste0(file_prefix,"_error.txt"))
         writeLines("No lasso ROIs available for download. Please create some ROIs first.", message_path)
 
         zip::zip(
-          zipfile = file,
+          zipfile = zipfile,
           files = paste0(file_prefix,"_error.txt"),
           root = output_dir
         )
@@ -1112,7 +1136,7 @@ NicheDetect_Lasso <- function(STID_obj = NULL,
                   paste0(file_prefix,"_plot.pdf"),
                   paste0(file_prefix,"_plot.png"),
                   paste0(file_prefix,"_summary.txt")), # 只写文件名
-        root = output_dir  # 文件所在目录指定根目录
+        root = output_dir  # 查找和压缩文件所在目录
       )
 
       file.rename(pdf_path, file.path(photo_dir, paste0(file_prefix,"_plot.pdf")))
@@ -1124,9 +1148,9 @@ NicheDetect_Lasso <- function(STID_obj = NULL,
       filename = function() {
         paste0(file_prefix,"_",i_now_time, ".zip")
       },
-      content = function(file) {
-        save_lasso_result()
-        file.copy(from = file.path(output_dir, paste0(file_prefix,"_",i_now_time, ".zip")), to = file)
+      content = function(zipfile) { # zipfile = 下载文件必须在的临时文件路径,/tmp/Rtmpxxxx/download_abc123
+        save_lasso_result(zipfile)
+        file.copy(from = file.path(output_dir, paste0(file_prefix,"_",i_now_time, ".zip")), to = zipfile)
       }
     )
   }

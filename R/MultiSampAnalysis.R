@@ -1469,6 +1469,7 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
       colnames(i_exp_df) <- gsub(paste0("~",celltype),"",colnames(i_exp_df))
 
       #> calculate gene trend
+      i_exp_df <- i_exp_df[STID_obj@STID_analysis@MultiSampNiche[[i_multi]]@samp_info$samp_id]
       if(method == "fitting"){
         clog_normal("Calculating gene trends using fitting method...")
 
@@ -1721,7 +1722,7 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
   protein <- as.matrix(exp_mean)
   mfuzz_class <- new('ExpressionSet',exprs = protein)
   exprs <- Biobase::exprs
-  # assign("exprs", Biobase::exprs, envir = .GlobalEnv)
+  # assign("exprs", Biobase::exprs, envir = .GlobalEnv) # 在本地运行需要这个，R包中不需要
   {
     mfuzz_class <- filter.NA(mfuzz_class, thres = 0.25)
     mfuzz_class <- fill.NA(mfuzz_class, mode = 'mean')
