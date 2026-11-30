@@ -274,6 +274,8 @@ CalSampComp <- function(STID_obj = NULL,
 #' @param min_agg_size Integer, minimum aggregation cluster size (default: 2)
 #' @param col Color palette for visualization (default: \code{COLOR_LIST$PALETTE_WHITE_BG[-1]})
 #' @param return_data Logical, whether to return the results list (default: FALSE)
+#' @param grp_nm Character, output group name (default: NULL, uses a timestamp)
+#' @param dir_nm Character, output directory name (default: "M3_CalSampCAI")
 #'
 #' @return If return_data = TRUE, returns a list of results per sample; otherwise NULL
 #'
@@ -309,7 +311,9 @@ CalSampCAI <- function(STID_obj = NULL,
                        k_neighbors = 8,
                        min_agg_size = 2,
                        col = COLOR_LIST[["PALETTE_WHITE_BG"]][-1],
-                       return_data = FALSE
+                       return_data = FALSE,
+                       grp_nm = NULL,
+                       dir_nm = "M3_CalSampCAI"
 ) {
   on.exit(while(sink.number() > 0){sink()}, add = TRUE)
 
@@ -328,6 +332,10 @@ CalSampCAI <- function(STID_obj = NULL,
     group_by <- GetInfo(STID_obj, info_key = "data_info",sub_key = "celltype_colnm")[[1]]
   }
   # >>> End check
+
+  # >>> dir
+  dir_list <- .create_directory(grp_nm, dir_nm)
+  output_dir <- dir_list$output_dir
 
   # >>> Start main pipeline
   clog_step("Calculating the cell aggregation index...")
@@ -560,7 +568,8 @@ CalSampCAI <- function(STID_obj = NULL,
         plot_data2 <- plot_data1 %>%
           group_by(!!sym(new_samp_colnm),Niche_label, group_id) %>%
           mutate(all_agg_size = n()) %>%
-          group_by(!!sym(new_samp_colnm),Niche_label, group_id, components) %>%
+          # Components are local to each sample, cell type and region.
+          group_by(samp_id, components, .add = TRUE) %>%
           mutate(i_agg_size = n()) %>%
           filter(i_agg_size >= min_agg_size) %>%
           group_by(!!sym(new_samp_colnm),Niche_label, group_id) %>%
@@ -569,7 +578,8 @@ CalSampCAI <- function(STID_obj = NULL,
         plot_data2 <- plot_data1 %>%
           group_by(!!sym(new_samp_colnm), group_id) %>%
           mutate(all_agg_size = n()) %>%
-          group_by(!!sym(new_samp_colnm), group_id, components) %>%
+          # Components are local to each sample and cell type.
+          group_by(samp_id, components, .add = TRUE) %>%
           mutate(i_agg_size = n()) %>%
           filter(i_agg_size >= min_agg_size) %>%
           group_by(!!sym(new_samp_colnm), group_id) %>%
@@ -644,6 +654,7 @@ CalSampCAI <- function(STID_obj = NULL,
     return(results_list)
   }
 }
+
 
 
 #%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -783,7 +794,7 @@ CalSampCoLoc <- function(STID_obj = NULL,
   .save_function_params("CalSampCoLoc", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampCoLoc).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampCoLoc).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampCoLoc).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -1770,7 +1781,7 @@ CalSampDEGs <- function(STID_obj = NULL,
   .save_function_params("CalSampDEGs", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampDEGs).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampDEGs).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampDEGs).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -2322,7 +2333,7 @@ CalSampCellComm <- function(STID_obj = NULL,
   .save_function_params("CalSampCellComm", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampCellComm).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampCellComm).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampCellComm).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -3016,7 +3027,7 @@ CalSampGRN <- function(STID_obj = NULL,
   .save_function_params("CalSampGRN", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampGRN).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampGRN).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampGRN).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -3235,7 +3246,7 @@ CalSampGeneCor <- function(STID_obj = NULL,
   .save_function_params("CalSampGeneCor", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampGeneCor).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampGeneCor).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampGeneCor).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -3802,7 +3813,7 @@ CalSampPPI <- function(
   .save_function_params("CalSampPPI", envir = environment(), file = paste0(output_dir,"Log_function_params_(CalSampPPI).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(CalSampPPI).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CalSampPPI).log")) %>% invisible()
   if(return_data){
     return(results_list)
   }
@@ -4214,7 +4225,7 @@ GeneEnrichment <- function(STID_obj = NULL,
   .save_function_params("GeneEnrichment", envir = environment(), file = paste0(output_dir,"Log_function_params_(GeneEnrichment).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(GeneEnrichment).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(GeneEnrichment).log")) %>% invisible()
   if (return_data) {
     return(results_list)
   }

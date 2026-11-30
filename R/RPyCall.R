@@ -471,7 +471,7 @@ for df in dfs:
   .save_function_params("h5ad2rds", envir = environment(), file = paste0(output_dir,"Log_function_params_(h5ad2rds).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(h5ad2rds).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(h5ad2rds).log")) %>% invisible()
   if(return_object){
     return(object)
   }else{
@@ -590,7 +590,7 @@ rds2h5ad <- function(
   .save_function_params("rds2h5ad", envir = environment(), file = paste0(output_dir,"Log_function_params_(rds2h5ad).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(rds2h5ad).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(rds2h5ad).log")) %>% invisible()
   invisible(NULL)
 }
 

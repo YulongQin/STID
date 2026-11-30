@@ -69,7 +69,7 @@ Bioconductor mirrors depending on their location.
 ``` r
 # Recommended for users in China
 options("repos" = c(CRAN="https://mirrors.tuna.tsinghua.edu.cn/CRAN/"))
-options(BioC_mirror="https://mirrors.tuna.tsinghua.edu.cn/bioconductor")
+options(BioC_mirror = "https://bioconductor.org") # "https://mirrors.tuna.tsinghua.edu.cn/bioconductor"
 
 # Recommended for users outside China
 options("repos" = c(CRAN="https://cloud.r-project.org"))
@@ -85,16 +85,22 @@ This prevents conflicts with existing R environments and improves
 reproducibility.
 
 ``` r
-dir.create("./library_STID/", showWarnings = FALSE) 
-.libPaths("./library_STID/")  # modify as needed
+library_STID <- paste0(R.home(), "/library_other/library_STID") # modify as needed
+dir.create(library_STID, showWarnings = FALSE) 
+.libPaths(library_STID)  
 .libPaths()
+
+# Automatically add library_STID to the library paths
+file.edit("~/.Rprofile") 
+# Add .libPaths(library_STID) at the end of the file,
+# replacing library_STID with the actual path.
 ```
 
 - additional configuration
 
 ``` r
 # Increase download timeout to avoid failures caused by unstable network connections
-options(timeout = 300)
+options(download.file.method = "libcurl", timeout = 300)
 
 # Enable parallel compilation to accelerate package installation
 ncores <- max(1, parallel::detectCores() - 2)
@@ -109,10 +115,18 @@ Sys.setenv(
 
 ### Pre-installation requirements
 
-If your R version \>= 4.5, you can skip the Pre-installation step.
-Otherwise, it is strongly recommended that you perform the
-Pre-installation; otherwise, the installation process will become
-difficult, as many dependent packages need to be compiled and installed.
+``` r
+# Check the R version
+R.version.string
+```
+
+If your R version is 4.5 or later, you can skip the pre-installation
+step.
+
+If your R version is earlier than 4.5, we strongly recommend completing
+the pre-installation step. Otherwise, the installation process may be
+more complicated, as many dependent packages will need to be compiled
+and installed from source.
 
 > Installation from source is recommended.
 

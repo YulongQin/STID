@@ -46,7 +46,7 @@ A controlled installation environment is recommended. The general workflow is:
 6.  install `STID` from GitHub;
 7.  verify core and optional dependencies.
 
-> **Note:** If an older package version is already loaded from the default library, simply calling `.libPaths("./library_STID/")` may not fully solve version conflicts. In that case, restart R and update or remove the conflicting package from the default library before reinstalling `STID`.
+> **Note:** If an older package version is already loaded from the default library, simply calling `.libPaths(library_STID)` may not fully solve version conflicts. In that case, restart R and update or remove the conflicting package from the default library before reinstalling `STID`.
 
 
 ## Configure the R installation environment
@@ -58,7 +58,7 @@ Use a CRAN mirror and Bioconductor mirror that are stable in the current network
 ```{r configure-mirrors, eval = FALSE}
 # Recommended for users in China
 options(repos = c(CRAN = "https://mirrors.tuna.tsinghua.edu.cn/CRAN/"))
-options(BioC_mirror = "https://mirrors.tuna.tsinghua.edu.cn/bioconductor")
+options(BioC_mirror = "https://bioconductor.org") # "https://mirrors.tuna.tsinghua.edu.cn/bioconductor"
 
 # Recommended for users outside China
 options(repos = c(CRAN = "https://cloud.r-project.org"))
@@ -70,9 +70,15 @@ options(BioC_mirror = "https://bioconductor.org")
 A dedicated library path helps avoid conflicts with an existing R environment and makes the installation easier to reproduce.
 
 ```{r configure-library-path, eval = FALSE}
-dir.create("./library_STID/", showWarnings = FALSE, recursive = TRUE)
-.libPaths(normalizePath("./library_STID/"))
+library_STID <- paste0(R.home(), "/library_other/library_STID") # modify as needed
+dir.create(library_STID, showWarnings = FALSE) 
+.libPaths(library_STID)  
 .libPaths()
+
+# Automatically add library_STID to the library paths
+file.edit("~/.Rprofile") 
+# Add .libPaths(library_STID) at the end of the file,
+# replacing library_STID with the actual path.
 ```
 
 > **Note:** If older dependency versions already exist in the default library (for example, `Matrix`, `rlang`, or `SeuratObject`), version conflicts may still occur during installation. It is recommended to restart R and prioritize upgrading the conflicting packages in the default library, or reinstall everything in a fresh R environment.
@@ -82,7 +88,7 @@ dir.create("./library_STID/", showWarnings = FALSE, recursive = TRUE)
 
 ```{r configure-installation-options, eval = FALSE}
 # Increase download timeout for large packages or unstable networks
-options(timeout = 300)
+options(download.file.method = "libcurl", timeout = 300)
 
 # Use parallel compilation when source installation is required
 n_cores <- max(1, parallel::detectCores() - 2)
@@ -115,7 +121,16 @@ install_if_missing(c("remotes", "devtools", "BiocManager"))
 
 ## Pre-installation requirements
 
-We recommend using R 4.5 or later. Installing packages becomes challenging on R versions older than 4.5, as numerous dependencies will require manual compilation from source. We suggest installing the packages listed below first, and source-based installation is advised.
+``` r
+# Check the R version
+R.version.string
+```
+
+If your R version is 4.5 or later, you can skip the pre-installation step.
+
+If your R version is earlier than 4.5, we strongly recommend completing the pre-installation step. Otherwise, the installation process may be more complicated, as many dependent packages will need to be compiled and installed from source.
+
+> Installation from source is recommended.
 
 ```{r Pre-installation, eval = FALSE}
 # Core infrastructure package
@@ -140,7 +155,7 @@ install.packages("units", type = "binary")
 install.packages("ggforce", type = "binary")
 ```
 
-> **Note:** These issues mainly occur in older versions of R (e.g., R 4.2). R versions 4.5 and above ship with binary packages compatible with the latest source packages, so you can skip these installation steps if you are using R ≥ 4.5.
+> **Note:** These issues mainly occur in older versions of R (e.g., R 4.2). R versions 4.5 and above ship with binary packages compatible with the latest source packages.
 
 
 ## Install STID
@@ -148,6 +163,10 @@ install.packages("ggforce", type = "binary")
 Install `STID` directly from GitHub. When prompted to update dependencies, selecting `3: None` is often safer in an already configured environment because it avoids unexpectedly overwriting packages such as `Matrix`, `SeuratObject`, or `Seurat`.
 
 ```{r install-stid, eval = FALSE}
+if (!requireNamespace("remotes", quietly = TRUE)) {
+    install.packages("remotes")
+}
+
 remotes::install_github(
   "YulongQin/STID",
   dependencies = TRUE

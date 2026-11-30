@@ -226,7 +226,7 @@ NicheDetect_Lasso <- function(STID_obj = NULL,
   .save_function_params("NicheDetect_Lasso", envir = environment(), file = paste0(output_dir,"Log_function_params_(NicheDetect_Lasso).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(NicheDetect_Lasso).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(NicheDetect_Lasso).log")) %>% invisible()
   return(STID_obj)
 }
 
@@ -1680,7 +1680,7 @@ NicheDetect_STS <- function(STID_obj = NULL, meta_key = NULL,
   .save_function_params("NicheDetect_STS", envir = environment(), file = paste0(output_dir,"Log_function_params_(NicheDetect_STS).log"))
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(NicheDetect_STS).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(NicheDetect_STS).log")) %>% invisible()
   return(STID_obj)
 }
 
@@ -2433,7 +2433,7 @@ NicheDetect_Spot <- function(STID_obj = NULL, loop_id = "LoopAllSamp",
   .save_function_params("NicheDetect_Spot", envir = environment(), file = paste0(output_dir,"Log_function_params_(NicheDetect_Lasso).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(NicheDetect_Spot).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(NicheDetect_Spot).log")) %>% invisible()
   return(STID_obj)
 }
 
@@ -2584,7 +2584,7 @@ NicheExpand <- function(STID_obj = NULL, meta_key = NULL, loop_id = "LoopAllSamp
   .save_function_params("NicheExpand", envir = environment(), file = paste0(output_dir,"Log_function_params_(NicheDetect_Lasso).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(NicheExpand).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(NicheExpand).log")) %>% invisible()
   return(STID_obj)
 }
 

@@ -1439,13 +1439,14 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
 
     #> calculate gene expression
     seurat_obj <- as.Seurat(STID_obj)
-    seurat_obj@meta.data <- Niche_cells # !!!
+    seurat_obj <- subset(seurat_obj, cells = rownames(Niche_cells))
+    seurat_obj@meta.data <- Niche_cells[colnames(seurat_obj), , drop = FALSE]
     clog_normal("Subsetting Seurat object for niche cells and valid genes...")
     seurat_obj <- subset(seurat_obj, subset = Niche_label != "Bystander",features = valid_genes)
     celltypes <- unique(seurat_obj@meta.data$Niche_celltype)
+    ordered_ids <- unique(samp_id2grp[[if (samp_grp_index) "samp_grp" else "samp_id"]])
     seurat_obj@meta.data <- seurat_obj@meta.data %>%
-      mutate(!!sym(new_samp_colnm) := factor(!!sym(new_samp_colnm),levels = samp_id2grp[[samp_grp_index + 1]])) %>%
-      arrange(!!sym(new_samp_colnm)) %>%
+      mutate(!!sym(new_samp_colnm) := factor(!!sym(new_samp_colnm), levels = ordered_ids)) %>%
       mutate(grp_celltype = paste0(!!sym(new_samp_colnm),"~",Niche_celltype))
     clog_normal("Aggregating gene expression by sample groups...")
     exp_list <- AggregateExpression(seurat_obj, group.by = "grp_celltype", features = gene_list,
@@ -1469,7 +1470,7 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
       colnames(i_exp_df) <- gsub(paste0("~",celltype),"",colnames(i_exp_df))
 
       #> calculate gene trend
-      i_exp_df <- i_exp_df[STID_obj@STID_analysis@MultiSampNiche[[i_multi]]@samp_info$samp_id]
+      i_exp_df <- i_exp_df[, gsub("-", "_", ordered_ids), drop = FALSE]
       if(method == "fitting"){
         clog_normal("Calculating gene trends using fitting method...")
 
@@ -1580,12 +1581,14 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
       peak_diff <- peak_height - baseline
       nls_RSS <- sum(residuals(nls_fit)^2)
 
-      c(coefs, peak_pos = peak_pos, peak_height = peak_height, peak_diff = peak_diff, nls_RSS = nls_RSS)
+      c(a = unname(coefs["a"]), b = unname(coefs["b"]), c = unname(coefs["c"]),
+        nls_RSS = nls_RSS, peak_pos = unname(peak_pos),
+        peak_height = unname(peak_height), peak_diff = unname(peak_diff))
 
     }, error = function(e) NULL)
 
     if (!is.null(fit_result)) {
-      nls_results[i, 2:ncol(nls_results)] <- fit_result
+      nls_results[i, names(fit_result)] <- fit_result
     }
 
     setTxtProgressBar(pb, i)
@@ -1709,13 +1712,11 @@ CalSampGeneTrend <- function(STID_obj = NULL, loop_id = NULL, # must support
 
   #> process data
   clog_normal("Processing data for Mfuzz clustering...")
-  colnames(exp) <- colnames(exp) %>% gsub("-","_",.) %>%
-    make.names()
   grp <- grp %>% gsub("-","_",.)
-  col_nm <- colnames(exp)
-  exp_mean <- rowsum(t(exp), grp) / as.numeric(table(grp))
-  exp_mean <- t(exp_mean)
-  colnames(exp_mean) <- colnames(exp)
+  exp_sum <- rowsum(t(exp), grp, reorder = FALSE)
+  exp_mean <- t(sweep(exp_sum, 1, as.numeric(table(grp)[rownames(exp_sum)]), "/"))
+  colnames(exp_mean) <- make.names(rownames(exp_sum))
+  col_nm <- colnames(exp_mean)
 
   #> Mfuzz ExpressionSet
   clog_normal("Performing Mfuzz clustering...")

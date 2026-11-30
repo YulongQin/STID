@@ -535,7 +535,7 @@ CorrectBackground <- function(STID_obj = NULL,
                         file = paste0(output_dir,"Log_function_params_(CorrectBackground).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(SpotDetect_Geneset).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(CorrectBackground).log")) %>% invisible()
   return(STID_obj)
 }
 
@@ -638,862 +638,575 @@ ScanThreshold <- function(
     turning_transform = c("none", "log2", "zscore"),
     grp_nm = NULL, dir_nm = "M1_ScanThreshold"
 ){
-  on.exit(while(sink.number() > 0){sink()}, add = TRUE)
-
-  # >>> Start pipeline
+  on.exit(while (sink.number() > 0) {
+    sink()
+  }, add = TRUE)
   tmp_file <- tempfile()
-  sink(tmp_file,split = TRUE)
+  sink(tmp_file, split = TRUE)
   clog_start()
-
-  # >>> Check input patameter
-  clog_check( )
+  clog_check()
   if (!inherits(STID_obj, "STID")) {
     clog_error("Input object is not an STID object.")
   }
   .check_not_any_null(pathogen_features)
-  if(!is.character(pathogen_features)){
+  if (!is.character(pathogen_features)) {
     clog_error("pathogen_features must be a character vector")
   }
-  if(!is.null(threshold_range)){
-    if(!is.numeric(threshold_range) | length(threshold_range) == 0){
+  if (!is.null(threshold_range)) {
+    if (!is.numeric(threshold_range) | length(threshold_range) ==
+        0) {
       clog_error("threshold_range must be NULL or a non-empty numeric vector")
     }
-    if(any(!is.finite(threshold_range)) | any(threshold_range < 0)){
+    if (any(!is.finite(threshold_range)) | any(threshold_range <
+                                               0)) {
       clog_error("threshold_range must contain finite values >= 0")
     }
     threshold_range <- sort(unique(as.numeric(threshold_range)))
   }
-  if(!is.numeric(threshold_quantile) | length(threshold_quantile) != 1 |
-     is.na(threshold_quantile) | !is.finite(threshold_quantile) |
-     threshold_quantile <= 0 | threshold_quantile > 1){
+  if (!is.numeric(threshold_quantile) | length(threshold_quantile) !=
+      1 | is.na(threshold_quantile) | !is.finite(threshold_quantile) |
+      threshold_quantile <= 0 | threshold_quantile > 1) {
     clog_error("threshold_quantile must be a single numeric value in (0, 1]")
   }
-  if(!is.numeric(threshold_n) | length(threshold_n) != 1 |
-     is.na(threshold_n) | !is.finite(threshold_n) |
-     threshold_n < 2 | threshold_n != round(threshold_n)){
+  if (!is.numeric(threshold_n) | length(threshold_n) != 1 |
+      is.na(threshold_n) | !is.finite(threshold_n) | threshold_n <
+      2 | threshold_n != round(threshold_n)) {
     clog_error("threshold_n must be a single integer >= 2")
   }
-  if(!is.logical(detect_turning_point) | length(detect_turning_point) != 1 | is.na(detect_turning_point)){
+  if (!is.logical(detect_turning_point) | length(detect_turning_point) !=
+      1 | is.na(detect_turning_point)) {
     clog_error("detect_turning_point must be TRUE or FALSE")
   }
-  if(!is.numeric(turning_min_points) | length(turning_min_points) != 1 |
-     is.na(turning_min_points) | !is.finite(turning_min_points) |
-     turning_min_points < 2 | turning_min_points != round(turning_min_points)){
+  if (!is.numeric(turning_min_points) | length(turning_min_points) !=
+      1 | is.na(turning_min_points) | !is.finite(turning_min_points) |
+      turning_min_points < 2 | turning_min_points != round(turning_min_points)) {
     clog_error("turning_min_points must be a single integer >= 2")
   }
-  if(!is.logical(detect_curvature) | length(detect_curvature) != 1 | is.na(detect_curvature)){
+  if (!is.logical(detect_curvature) | length(detect_curvature) !=
+      1 | is.na(detect_curvature)) {
     clog_error("detect_curvature must be TRUE or FALSE")
   }
-  if(!is.numeric(curvature_min_points) | length(curvature_min_points) != 1 |
-     is.na(curvature_min_points) | !is.finite(curvature_min_points) |
-     curvature_min_points < 2 | curvature_min_points != round(curvature_min_points)){
+  if (!is.numeric(curvature_min_points) | length(curvature_min_points) !=
+      1 | is.na(curvature_min_points) | !is.finite(curvature_min_points) |
+      curvature_min_points < 2 | curvature_min_points != round(curvature_min_points)) {
     clog_error("curvature_min_points must be a single integer >= 2")
   }
-  if(!is.numeric(curvature_spar) | length(curvature_spar) != 1 |
-     is.na(curvature_spar) | !is.finite(curvature_spar) |
-     curvature_spar < 0 | curvature_spar > 1){
+  if (!is.numeric(curvature_spar) | length(curvature_spar) !=
+      1 | is.na(curvature_spar) | !is.finite(curvature_spar) |
+      curvature_spar < 0 | curvature_spar > 1) {
     clog_error("curvature_spar must be a single numeric value between 0 and 1")
   }
   turning_transform <- match.arg(turning_transform)
   turning_min_points <- as.integer(turning_min_points)
   curvature_min_points <- as.integer(curvature_min_points)
   threshold_n <- as.integer(threshold_n)
-  clog_normal(paste0("Turning-point calculation transform: ", turning_transform))
-  loop_single <- .check_loop_single( STID_obj = STID_obj, loop_id = loop_id, mode = 1 )
-  # >>> End check
-
-  # >>> dir
-  dir_list <- .create_directory(grp_nm,dir_nm)
+  clog_normal(paste0("Turning-point calculation transform: ",
+                     turning_transform))
+  loop_single <- .check_loop_single(STID_obj = STID_obj, loop_id = loop_id,
+                                    mode = 1)
+  dir_list <- .create_directory(grp_nm, dir_nm)
   output_dir <- dir_list$output_dir
   photo_dir <- dir_list$photo_dir
   grp_nm <- dir_list$grp_nm
-
-  # >>> Start calculate pathogen counts
   clog_step("Start calculate pathogen counts for all spots")
-  pathogen_features <- unique( pathogen_features[nzchar(pathogen_features) & !is.na(pathogen_features)] )
-  valid_features <- .check_features_exist( STID_obj, pathogen_features )
+  pathogen_features <- unique(pathogen_features[nzchar(pathogen_features) &
+                                                  !is.na(pathogen_features)])
+  valid_features <- .check_features_exist(STID_obj, pathogen_features)
   len_feat <- length(valid_features)
-  if(len_feat == 0){
+  if (len_feat == 0) {
     clog_error("No valid pathogen features found in STID_obj")
   }
-  clog_normal( paste0( "Number of pathogen features: ", len_feat ) )
-  #>
-  meta_data <- GetMetaData( STID_obj = STID_obj, meta_key = meta_key )[[1]]
-  samp_colnm <- GetInfo( STID_obj, info_key = "data_info", sub_key = "samp_colnm" )[[1]]
-  count_assay <- GetAssayData( STID_obj, assay = assay_id, layer = layer_id )
-
-  # >>> Match spots between assay and metadata
-  common_spots <- intersect( colnames(count_assay), rownames(meta_data) )
-  if(length(common_spots) == 0){
-    clog_error( "No common spots found between assay data and meta data" )
+  clog_normal(paste0("Number of pathogen features: ", len_feat))
+  meta_data <- GetMetaData(STID_obj = STID_obj, meta_key = meta_key)[[1]]
+  samp_colnm <- GetInfo(STID_obj, info_key = "data_info",
+                        sub_key = "samp_colnm")[[1]]
+  count_assay <- GetAssayData(STID_obj, assay = assay_id,
+                              layer = layer_id)
+  common_spots <- intersect(colnames(count_assay), rownames(meta_data))
+  if (length(common_spots) == 0) {
+    clog_error("No common spots found between assay data and meta data")
   }
-  if(length(common_spots) < ncol(count_assay)){
-    clog_warn(
-      paste0(
-        ncol(count_assay) - length(common_spots),
-        " spots in assay data are not found in meta data and will be removed"
-      )
-    )
+  if (length(common_spots) < ncol(count_assay)) {
+    clog_warn(paste0(ncol(count_assay) - length(common_spots),
+                     " spots in assay data are not found in meta data and will be removed"))
   }
-  meta_data <- meta_data[ common_spots, , drop = FALSE ]
-  keep_spots <- rownames(meta_data)[ meta_data[[samp_colnm]] %in% loop_single ]
-  meta_data <- meta_data[ keep_spots, , drop = FALSE ]
-  count_assay <- count_assay[ valid_features, keep_spots, drop = FALSE ]
-  clog_normal( paste0( "Dimension of pathogen count matrix: ", paste(dim(count_assay), collapse = " x ") ) )
-
-  # >>> Calculate pathogen counts and gene numbers per spot
+  meta_data <- meta_data[common_spots, , drop = FALSE]
+  keep_spots <- rownames(meta_data)[meta_data[[samp_colnm]] %in%
+                                      loop_single]
+  meta_data <- meta_data[keep_spots, , drop = FALSE]
+  count_assay <- count_assay[valid_features, keep_spots, drop = FALSE]
+  clog_normal(paste0("Dimension of pathogen count matrix: ",
+                     paste(dim(count_assay), collapse = " x ")))
   clog_step("Calculate pathogen counts and detected gene numbers per spot")
-  pathogen_count <- Matrix::colSums( count_assay )
-  pathogen_gene_num <- Matrix::colSums( count_assay > 0 )
-  spot_count_df <- data.frame(
-    Spot_id = names(pathogen_count),
-    sample_id = meta_data[ names(pathogen_count), samp_colnm ],
-    Pathogen_Count = as.numeric( pathogen_count ),
-    Pathogen_GeneNum = as.numeric( pathogen_gene_num ),
-    stringsAsFactors = FALSE
-  )
-  fwrite(
-    spot_count_df,
-    file = paste0( output_dir, "Spot_PathogenStat_(ScanThreshold).txt" ),
-    sep = "\t",
-    quote = F,
-    col.names = T,
-    row.names = F,
-    na = "NA"
-  )
-
-  # >>> Determine the final threshold scan range
-  #
-  # Automatic mode uses the requested positive-spot quantile as the upper scan
-  # limit and threshold_n evenly spaced candidate values. When a user-provided
-  # threshold_range exists, the automatic range replaces it only when the
-  # quantile threshold is larger than max(threshold_range).
-  #
-  # At most 200 threshold values are retained. If more than 200 candidates are
-  # present, the two endpoints are always retained and 198 internal points are
-  # randomly sampled with a fixed local seed. The caller's global RNG state is
-  # restored afterwards, so this step is reproducible and has no RNG side effect.
-  positive_threshold_value <- spot_count_df$Pathogen_Count[
-    is.finite(spot_count_df$Pathogen_Count) &
-      spot_count_df$Pathogen_Count > 0
-  ]
-
+  pathogen_count <- Matrix::colSums(count_assay)
+  pathogen_gene_num <- Matrix::colSums(count_assay > 0)
+  spot_count_df <- data.frame(Spot_id = names(pathogen_count),
+                              sample_id = meta_data[names(pathogen_count), samp_colnm],
+                              Pathogen_Count = as.numeric(pathogen_count), Pathogen_GeneNum = as.numeric(pathogen_gene_num),
+                              stringsAsFactors = FALSE)
+  fwrite(spot_count_df, file = paste0(output_dir, "Spot_PathogenStat_(ScanThreshold).txt"),
+         sep = "\t", quote = F, col.names = T, row.names = F,
+         na = "NA")
+  positive_threshold_value <- spot_count_df$Pathogen_Count[is.finite(spot_count_df$Pathogen_Count) &
+                                                             spot_count_df$Pathogen_Count > 0]
   threshold_quantile_value <- NA_real_
-  if(length(positive_threshold_value) > 0){
-    threshold_quantile_value <- ceiling(
-      as.numeric(
-        stats::quantile(
-          positive_threshold_value,
-          probs = threshold_quantile,
-          na.rm = TRUE,
-          names = FALSE,
-          type = 7
-        )
-      )
-    )
+  if (length(positive_threshold_value) > 0) {
+    threshold_quantile_value <- ceiling(as.numeric(stats::quantile(positive_threshold_value,
+                                                                   probs = threshold_quantile, na.rm = TRUE, names = FALSE,
+                                                                   type = 7)))
     threshold_quantile_value <- max(1, threshold_quantile_value)
   }
-
-  .make_quantile_threshold_range <- function(
-    max_value,
-    n_point,
-    min_value = 1
-  ){
+  .make_quantile_threshold_range <- function(max_value, n_point,
+                                             min_value = 1) {
     min_value <- max(0, as.numeric(min_value))
     max_value <- max(min_value, ceiling(as.numeric(max_value)))
     n_point <- max(2L, as.integer(n_point))
-
-    # For a short integer range, retain every threshold. Otherwise create the
-    # requested number of evenly spaced integer candidates.
-    integer_span <- floor(max_value) - ceiling(min_value) + 1
-    if(is.finite(integer_span) && integer_span > 0 && integer_span <= n_point){
-      res <- seq(from = ceiling(min_value), to = floor(max_value), by = 1)
-    }else{
-      res <- round(seq(from = min_value, to = max_value, length.out = n_point))
+    integer_span <- floor(max_value) - ceiling(min_value) +
+      1
+    if (is.finite(integer_span) && integer_span > 0 && integer_span <=
+        n_point) {
+      res <- seq(from = ceiling(min_value), to = floor(max_value),
+                 by = 1)
     }
-
+    else {
+      res <- round(seq(from = min_value, to = max_value,
+                       length.out = n_point))
+    }
     sort(unique(as.numeric(c(min_value, res, max_value))))
   }
-
-  .limit_threshold_points <- function(
-    x,
-    max_points = 200L,
-    random_seed = 123L
-  ){
+  .limit_threshold_points <- function(x, max_points = 200L,
+                                      random_seed = 123L) {
     x <- sort(unique(as.numeric(x[is.finite(x) & x >= 0])))
-    if(length(x) <= max_points){
+    if (length(x) <= max_points) {
       return(x)
     }
-
-    if(max_points < 2L){
+    if (max_points < 2L) {
       return(x[1])
     }
-
     interior_index <- seq.int(2L, length(x) - 1L)
     sample_size <- max_points - 2L
-
-    seed_exists <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    if(seed_exists){
-      old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    seed_exists <- exists(".Random.seed", envir = .GlobalEnv,
+                          inherits = FALSE)
+    if (seed_exists) {
+      old_seed <- get(".Random.seed", envir = .GlobalEnv,
+                      inherits = FALSE)
     }
-
     set.seed(random_seed)
-    sampled_index <- sample(interior_index, size = sample_size, replace = FALSE)
-
-    if(seed_exists){
+    sampled_index <- sample(interior_index, size = sample_size,
+                            replace = FALSE)
+    if (seed_exists) {
       assign(".Random.seed", old_seed, envir = .GlobalEnv)
-    }else if(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)){
+    }
+    else if (exists(".Random.seed", envir = .GlobalEnv,
+                    inherits = FALSE)) {
       rm(".Random.seed", envir = .GlobalEnv)
     }
-
     sort(unique(x[c(1L, sampled_index, length(x))]))
   }
-
-  if(is.null(threshold_range)){
-    if(!is.finite(threshold_quantile_value)){
-      clog_error(
-        paste0(
-          "threshold_range is NULL, but no positive Pathogen_Count values are ",
-          "available to calculate threshold_quantile"
-        )
-      )
+  # A user-supplied threshold_range always has priority. Quantile-based
+  # generation and the 200-point safeguard apply only when it is NULL.
+  if (is.null(threshold_range)) {
+    if (!is.finite(threshold_quantile_value)) {
+      clog_error(paste0("threshold_range is NULL, but no positive Pathogen_Count values are ",
+                        "available to calculate threshold_quantile"))
     }
-
     threshold_range <- .make_quantile_threshold_range(
       max_value = threshold_quantile_value,
       n_point = threshold_n,
       min_value = 1
     )
     threshold_source <- "positive_spot_quantile"
-  }else{
-    input_threshold_range <- threshold_range
-    if(is.finite(threshold_quantile_value) &&
-       threshold_quantile_value > max(input_threshold_range)){
-      threshold_range <- .make_quantile_threshold_range(
-        max_value = threshold_quantile_value,
-        n_point = threshold_n,
-        min_value = min(input_threshold_range)
-      )
-      threshold_source <- "positive_spot_quantile_exceeds_input_range"
-    }else{
-      threshold_range <- input_threshold_range
-      threshold_source <- "user_threshold_range"
-    }
+  } else {
+    threshold_source <- "user_threshold_range"
   }
 
   threshold_point_num_before_limit <- length(threshold_range)
-  threshold_range <- .limit_threshold_points(
-    threshold_range,
-    max_points = 200L,
-    random_seed = 123L
-  )
+  if (threshold_source == "positive_spot_quantile") {
+    threshold_range <- .limit_threshold_points(
+      threshold_range,
+      max_points = 200L,
+      random_seed = 123L
+    )
+  }
   threshold_point_num_after_limit <- length(threshold_range)
-
-  if(threshold_point_num_before_limit > 200L){
-    clog_warn(
-      paste0(
-        "Threshold candidates exceed 200 (n = ",
-        threshold_point_num_before_limit,
-        "). Retain the two endpoints and randomly sample internal points to ",
-        "produce 200 scan thresholds."
-      )
-    )
+  if (threshold_source == "positive_spot_quantile" &&
+      threshold_point_num_before_limit > 200L) {
+    clog_warn(paste0("Automatically generated threshold candidates exceed 200 (n = ",
+                     threshold_point_num_before_limit,
+                     "). Retain the two endpoints and randomly sample internal points to produce 200 scan thresholds."))
   }
-
-  clog_normal(
-    paste0(
-      "Positive-spot threshold quantile (", threshold_quantile, "): ",
-      ifelse(
-        is.finite(threshold_quantile_value),
-        threshold_quantile_value,
-        "NA"
-      )
-    )
-  )
+  clog_normal(paste0("Positive-spot threshold quantile (",
+                     threshold_quantile, "): ", ifelse(is.finite(threshold_quantile_value),
+                                                       threshold_quantile_value, "NA")))
   clog_normal(paste0("Threshold scan source: ", threshold_source))
-  clog_normal(
-    paste0(
-      "Final threshold_range (", threshold_point_num_after_limit, " points): ",
-      paste(threshold_range, collapse = ", "),
-      " (Pathogen_Count >= threshold will be retained)"
-    )
-  )
-
-  threshold_scan_info <- data.frame(
-    threshold_order = seq_along(threshold_range),
-    threshold = threshold_range,
-    threshold_source = threshold_source,
-    threshold_quantile = threshold_quantile,
-    threshold_quantile_value = threshold_quantile_value,
-    threshold_n = threshold_n,
-    point_num_before_limit = threshold_point_num_before_limit,
-    point_num_after_limit = threshold_point_num_after_limit,
-    stringsAsFactors = FALSE
-  )
-  fwrite(
-    threshold_scan_info,
-    file = paste0(output_dir, "Threshold_scan_range_(ScanThreshold).txt"),
-    sep = "\t",
-    quote = F,
-    col.names = T,
-    row.names = F,
-    na = "NA"
-  )
-
-  # >>> Common setting
+  clog_normal(paste0("Final threshold_range (", threshold_point_num_after_limit,
+                     " points): ", paste(threshold_range, collapse = ", "),
+                     " (Pathogen_Count >= threshold will be retained)"))
+  threshold_scan_info <- data.frame(threshold_order = seq_along(threshold_range),
+                                    threshold = threshold_range, threshold_source = threshold_source,
+                                    threshold_quantile = threshold_quantile, threshold_quantile_value = threshold_quantile_value,
+                                    threshold_n = threshold_n, point_num_before_limit = threshold_point_num_before_limit,
+                                    point_num_after_limit = threshold_point_num_after_limit,
+                                    stringsAsFactors = FALSE)
+  fwrite(threshold_scan_info, file = paste0(output_dir, "Threshold_scan_range_(ScanThreshold).txt"),
+         sep = "\t", quote = F, col.names = T, row.names = F,
+         na = "NA")
   max_scan_value <- max(threshold_range)
-  scan_levels <- c( as.character(threshold_range), paste0(">", max_scan_value) )
-  scan_sample <- c( "All", loop_single )
-
-  # Avoid drawing hundreds of overlapping x-axis labels while retaining all
-  # scan points for fitting and plotting.
-  scan_axis_index <- unique(
-    round(
-      seq(
-        from = 1,
-        to = length(scan_levels),
-        length.out = min(20L, length(scan_levels))
-      )
-    )
-  )
-  scan_axis_breaks <- scan_levels[scan_axis_index]
-  threshold_axis_breaks <- pretty(range(threshold_range), n = 10)
-  threshold_axis_breaks <- threshold_axis_breaks[
-    threshold_axis_breaks >= min(threshold_range) &
-      threshold_axis_breaks <= max(threshold_range)
-  ]
-  threshold_axis_breaks <- sort(
-    unique(c(min(threshold_range), threshold_axis_breaks, max(threshold_range)))
-  )
-
-  #>>> Pathogen count distribution
+  # Frequency distributions use every observed positive value up to the
+  # largest scan threshold, not only values that happen to be thresholds.
+  count_distribution_values <- sort(unique(spot_count_df$Pathogen_Count[
+    is.finite(spot_count_df$Pathogen_Count) &
+      spot_count_df$Pathogen_Count > 0 &
+      spot_count_df$Pathogen_Count <= max_scan_value
+  ]))
+  gene_distribution_values <- sort(unique(spot_count_df$Pathogen_GeneNum[
+    is.finite(spot_count_df$Pathogen_GeneNum) &
+      spot_count_df$Pathogen_GeneNum > 0 &
+      spot_count_df$Pathogen_GeneNum <= max_scan_value
+  ]))
+  count_levels <- c(as.character(count_distribution_values), paste0(">", max_scan_value))
+  gene_levels <- c(as.character(gene_distribution_values), paste0(">", max_scan_value))
+  scan_sample <- c("All", loop_single)
+  count_axis_index <- unique(round(seq(from = 1, to = length(count_levels),
+                                       length.out = min(20L, length(count_levels)))))
+  count_axis_breaks <- count_levels[count_axis_index]
+  gene_axis_index <- unique(round(seq(from = 1, to = length(gene_levels),
+                                      length.out = min(20L, length(gene_levels)))))
+  gene_axis_breaks <- gene_levels[gene_axis_index]
+  threshold_axis_breaks <- pretty(range(threshold_range),
+                                  n = 10)
+  threshold_axis_breaks <- threshold_axis_breaks[threshold_axis_breaks >=
+                                                   min(threshold_range) & threshold_axis_breaks <= max(threshold_range)]
+  threshold_axis_breaks <- sort(unique(c(min(threshold_range),
+                                         threshold_axis_breaks, max(threshold_range))))
   clog_step("Calculate pathogen count frequency distribution")
-  count_distribution_list <- vector( "list", length(scan_sample) )
-  for(i in seq_along(scan_sample)){
+  count_distribution_list <- vector("list", length(scan_sample))
+  for (i in seq_along(scan_sample)) {
     i_single <- scan_sample[i]
-    if(i_single == "All"){
+    if (i_single == "All") {
       i_value <- spot_count_df$Pathogen_Count
-    }else{
-      i_value <- spot_count_df$Pathogen_Count[ spot_count_df$sample_id == i_single ]
     }
-
-    #> exclude zero pathogen counts
-    i_value_pos <- i_value[ i_value > 0 & !is.na(i_value) ]
+    else {
+      i_value <- spot_count_df$Pathogen_Count[spot_count_df$sample_id ==
+                                                i_single]
+    }
+    i_value_pos <- i_value[i_value > 0 & !is.na(i_value)]
     i_total_spot_num <- length(i_value)
-    i_positive_spot_num <- length( i_value_pos )
-
-    #> frequencies at the selected scan thresholds
-    i_count_num <- sapply(
-      threshold_range,
-      function(x){
-        sum(i_value_pos == x)
-      }
-    )
-
-    #> aggregated overflow category above the maximum scan threshold
-    i_count_num <- c( i_count_num, sum(i_value_pos > max_scan_value) )
-    count_distribution_list[[i]] <- data.frame(
-      sample_id = i_single,
-      Pathogen_Count = factor( scan_levels, levels = scan_levels ),
-      spot_num = as.numeric( i_count_num ),
-      total_spot_num = i_total_spot_num,
-      positive_spot_num = i_positive_spot_num,
-      stringsAsFactors = FALSE
-    ) %>%
-      mutate(
-        spot_ratio = ifelse( total_spot_num > 0, spot_num / total_spot_num, NA_real_ ),
-        positive_spot_ratio = ifelse( positive_spot_num > 0, spot_num / positive_spot_num, NA_real_ )
-      )
+    i_positive_spot_num <- length(i_value_pos)
+    i_count_num <- vapply(count_distribution_values, function(x) {
+      sum(i_value_pos == x)
+    }, numeric(1))
+    i_count_num <- c(i_count_num, sum(i_value_pos > max_scan_value))
+    count_distribution_list[[i]] <- data.frame(sample_id = i_single,
+                                               Pathogen_Count = factor(count_levels, levels = count_levels),
+                                               spot_num = as.numeric(i_count_num), total_spot_num = i_total_spot_num,
+                                               positive_spot_num = i_positive_spot_num, stringsAsFactors = FALSE) %>%
+      mutate(spot_ratio = ifelse(total_spot_num > 0, spot_num/total_spot_num,
+                                 NA_real_), positive_spot_ratio = ifelse(positive_spot_num >
+                                                                           0, spot_num/positive_spot_num, NA_real_))
   }
-  count_distribution <- bind_rows( count_distribution_list )
-  count_distribution$sample_id <- factor( count_distribution$sample_id, levels = scan_sample )
-  count_distribution$Pathogen_Count <- factor( count_distribution$Pathogen_Count, levels = scan_levels )
-  fwrite(
-    count_distribution,
-    file = paste0( output_dir, "PathogenCount_distribution_(ScanThreshold).txt" ),
-    sep = "\t",
-    quote = F,
-    col.names = T,
-    row.names = F,
-    na = "NA"
-  )
-
-  #>>> Pathogen gene number distribution
+  count_distribution <- bind_rows(count_distribution_list)
+  count_distribution$sample_id <- factor(count_distribution$sample_id,
+                                         levels = scan_sample)
+  count_distribution$Pathogen_Count <- factor(count_distribution$Pathogen_Count,
+                                              levels = count_levels)
+  fwrite(count_distribution, file = paste0(output_dir, "PathogenCount_distribution_(ScanThreshold).txt"),
+         sep = "\t", quote = F, col.names = T, row.names = F,
+         na = "NA")
   clog_step("Calculate pathogen gene number frequency distribution")
-  gene_distribution_list <- vector( "list", length(scan_sample) )
-  for(i in seq_along(scan_sample)){
+  gene_distribution_list <- vector("list", length(scan_sample))
+  for (i in seq_along(scan_sample)) {
     i_single <- scan_sample[i]
-    if(i_single == "All"){
+    if (i_single == "All") {
       i_value <- spot_count_df$Pathogen_GeneNum
-    }else{
-      i_value <- spot_count_df$Pathogen_GeneNum[ spot_count_df$sample_id == i_single ]
     }
-
-    #> exclude spots without pathogen genes
-    i_value_pos <- i_value[ i_value > 0 & !is.na(i_value) ]
-    i_total_spot_num <- length( i_value )
-    i_positive_spot_num <- length( i_value_pos )
-
-    #> frequencies at the selected scan thresholds
-    i_gene_num <- sapply(
-      threshold_range,
-      function(x){
-        sum(i_value_pos == x)
-      }
-    )
-
-    #> aggregated overflow category above the maximum scan threshold
-    i_gene_num <- c( i_gene_num, sum(i_value_pos > max_scan_value) )
-    gene_distribution_list[[i]] <- data.frame(
-      sample_id = i_single,
-      Pathogen_GeneNum = factor( scan_levels, levels = scan_levels ),
-      spot_num = as.numeric( i_gene_num ),
-      total_spot_num = i_total_spot_num,
-      positive_spot_num = i_positive_spot_num,
-      stringsAsFactors = FALSE
-    ) %>%
-      mutate(
-        spot_ratio = ifelse( total_spot_num > 0, spot_num / total_spot_num, NA_real_ ),
-        positive_spot_ratio = ifelse( positive_spot_num > 0, spot_num / positive_spot_num, NA_real_ )
-      )
+    else {
+      i_value <- spot_count_df$Pathogen_GeneNum[spot_count_df$sample_id ==
+                                                  i_single]
+    }
+    i_value_pos <- i_value[i_value > 0 & !is.na(i_value)]
+    i_total_spot_num <- length(i_value)
+    i_positive_spot_num <- length(i_value_pos)
+    i_gene_num <- vapply(gene_distribution_values, function(x) {
+      sum(i_value_pos == x)
+    }, numeric(1))
+    i_gene_num <- c(i_gene_num, sum(i_value_pos > max_scan_value))
+    gene_distribution_list[[i]] <- data.frame(sample_id = i_single,
+                                              Pathogen_GeneNum = factor(gene_levels, levels = gene_levels),
+                                              spot_num = as.numeric(i_gene_num), total_spot_num = i_total_spot_num,
+                                              positive_spot_num = i_positive_spot_num, stringsAsFactors = FALSE) %>%
+      mutate(spot_ratio = ifelse(total_spot_num > 0, spot_num/total_spot_num,
+                                 NA_real_), positive_spot_ratio = ifelse(positive_spot_num >
+                                                                           0, spot_num/positive_spot_num, NA_real_))
   }
-  gene_distribution <- bind_rows( gene_distribution_list )
-  gene_distribution$sample_id <- factor( gene_distribution$sample_id, levels = scan_sample )
-  gene_distribution$Pathogen_GeneNum <- factor( gene_distribution$Pathogen_GeneNum, levels = scan_levels )
-  fwrite(
-    gene_distribution,
-    file = paste0( output_dir, "PathogenGeneNum_distribution_(ScanThreshold).txt" ),
-    sep = "\t",
-    quote = F,
-    col.names = T,
-    row.names = F,
-    na = "NA"
-  )
-
-  #>>> Threshold scan
+  gene_distribution <- bind_rows(gene_distribution_list)
+  gene_distribution$sample_id <- factor(gene_distribution$sample_id,
+                                        levels = scan_sample)
+  gene_distribution$Pathogen_GeneNum <- factor(gene_distribution$Pathogen_GeneNum,
+                                               levels = gene_levels)
+  fwrite(gene_distribution, file = paste0(output_dir, "PathogenGeneNum_distribution_(ScanThreshold).txt"),
+         sep = "\t", quote = F, col.names = T, row.names = F,
+         na = "NA")
   clog_step("Start threshold scan")
-  threshold_stat_list <- vector( "list", length(scan_sample) )
-  for(i in seq_along(scan_sample)){
+  threshold_stat_list <- vector("list", length(scan_sample))
+  for (i in seq_along(scan_sample)) {
     i_single <- scan_sample[i]
-    if(i_single == "All"){
+    if (i_single == "All") {
       i_count <- spot_count_df$Pathogen_Count
-    }else{
-      i_count <- spot_count_df$Pathogen_Count[ spot_count_df$sample_id == i_single ]
     }
-    i_total_spot_num <- length( i_count )
-    threshold_stat_list[[i]] <- data.frame(
-      sample_id = i_single,
-      threshold = threshold_range,
-      total_spot_num = i_total_spot_num,
-      pos_spot_num = sapply(
-        threshold_range,
-        function(x){
-          sum( i_count >= x, na.rm = T )
-        }
-      ),
-      stringsAsFactors = FALSE
-    ) %>%
-      mutate( pos_spot_ratio = ifelse( total_spot_num > 0, pos_spot_num / total_spot_num, NA_real_ ) )
+    else {
+      i_count <- spot_count_df$Pathogen_Count[spot_count_df$sample_id ==
+                                                i_single]
+    }
+    i_total_spot_num <- length(i_count)
+    threshold_stat_list[[i]] <- data.frame(sample_id = i_single,
+                                           threshold = threshold_range, total_spot_num = i_total_spot_num,
+                                           pos_spot_num = sapply(threshold_range, function(x) {
+                                             sum(i_count >= x, na.rm = T)
+                                           }), stringsAsFactors = FALSE) %>% mutate(pos_spot_ratio = ifelse(total_spot_num >
+                                                                                                              0, pos_spot_num/total_spot_num, NA_real_))
   }
-  threshold_stat <- bind_rows( threshold_stat_list )
-  threshold_stat$sample_id <- factor( threshold_stat$sample_id, levels = scan_sample )
-  fwrite(
-    threshold_stat,
-    file = paste0( output_dir, "Threshold_PosSpot_stat_(ScanThreshold).txt" ),
-    sep = "\t",
-    quote = F,
-    col.names = T,
-    row.names = F,
-    na = "NA"
-  )
-
-  # >>> Transform x only for turning-point calculations
-  #
-  # The original x/y vectors are preserved. The methods select an original row
-  # index, so the reported x position is mapped back exactly to the original
-  # coordinate system rather than being obtained through an approximate inverse.
-  .transform_turning_x <- function(x_value, method = "none"){
+  threshold_stat <- bind_rows(threshold_stat_list)
+  threshold_stat$sample_id <- factor(threshold_stat$sample_id,
+                                     levels = scan_sample)
+  fwrite(threshold_stat, file = paste0(output_dir, "Threshold_PosSpot_stat_(ScanThreshold).txt"),
+         sep = "\t", quote = F, col.names = T, row.names = F,
+         na = "NA")
+  .transform_turning_x <- function(x_value, method = "none") {
     method <- match.arg(method, c("none", "log2", "zscore"))
-
-    if(any(!is.finite(x_value))){
+    if (any(!is.finite(x_value))) {
       return(rep(NA_real_, length(x_value)))
     }
-
-    if(method == "none"){
+    if (method == "none") {
       x_work <- x_value
       x_range <- diff(range(x_work, na.rm = TRUE))
-      if(!is.finite(x_range) || x_range <= 0){
+      if (!is.finite(x_range) || x_range <= 0) {
         return(rep(NA_real_, length(x_value)))
       }
-      return((x_work - min(x_work, na.rm = TRUE)) / x_range)
+      return((x_work - min(x_work, na.rm = TRUE))/x_range)
     }
-
-    if(method == "log2"){
-      if(any(x_value < 0)){
+    if (method == "log2") {
+      if (any(x_value < 0)) {
         return(rep(NA_real_, length(x_value)))
       }
       x_work <- log2(x_value + 1)
       x_range <- diff(range(x_work, na.rm = TRUE))
-      if(!is.finite(x_range) || x_range <= 0){
+      if (!is.finite(x_range) || x_range <= 0) {
         return(rep(NA_real_, length(x_value)))
       }
-      return((x_work - min(x_work, na.rm = TRUE)) / x_range)
+      return((x_work - min(x_work, na.rm = TRUE))/x_range)
     }
-
     x_sd <- stats::sd(x_value, na.rm = TRUE)
-    if(!is.finite(x_sd) || x_sd <= sqrt(.Machine$double.eps)){
+    if (!is.finite(x_sd) || x_sd <= sqrt(.Machine$double.eps)) {
       return(rep(NA_real_, length(x_value)))
     }
-    (x_value - mean(x_value, na.rm = TRUE)) / x_sd
+    (x_value - mean(x_value, na.rm = TRUE))/x_sd
   }
-
-  # >>> Identify turning points using two complementary methods
-  #
-  # Method 1: two-segment linear regression. Each candidate point is used as the
-  # shared boundary of two linear segments after x and y are normalized to [0, 1].
-  # The point with the minimum total SSE is selected, with preference for a curve
-  # that changes from a steep decline to a flatter tail.
-  .find_segmented_turning_point <- function(
-    plot_data, x_col, y_col,
-    x_label_col = NULL,
-    sample_col = "sample_id",
-    min_segment_points = 3,
-    prefer_flattening = TRUE,
-    x_transform = "none"
-  ){
+  .find_segmented_turning_point <- function(plot_data, x_col,
+                                            y_col, x_label_col = NULL, sample_col = "sample_id",
+                                            min_segment_points = 3, prefer_flattening = TRUE, x_transform = "none") {
     sample_vec <- unique(as.character(plot_data[[sample_col]]))
-
-    res <- lapply(sample_vec, function(i_sample){
-      i_data <- plot_data[
-        as.character(plot_data[[sample_col]]) == i_sample,
-        , drop = FALSE
-      ]
-
+    res <- lapply(sample_vec, function(i_sample) {
+      i_data <- plot_data[as.character(plot_data[[sample_col]]) ==
+                            i_sample, , drop = FALSE]
       x_value <- as.numeric(i_data[[x_col]])
       y_value <- as.numeric(i_data[[y_col]])
-      if(is.null(x_label_col)){
+      if (is.null(x_label_col)) {
         x_label <- format(x_value, trim = TRUE, scientific = FALSE)
-      }else{
+      }
+      else {
         x_label <- as.character(i_data[[x_label_col]])
       }
-
       keep_idx <- is.finite(x_value) & is.finite(y_value)
       x_value <- x_value[keep_idx]
       y_value <- y_value[keep_idx]
       x_label <- x_label[keep_idx]
-
       order_idx <- order(x_value)
       x_value <- x_value[order_idx]
       y_value <- y_value[order_idx]
       x_label <- x_label[order_idx]
-
-      empty_res <- data.frame(
-        sample_id = i_sample,
-        x_value = NA_real_,
-        x_label = NA_character_,
-        y_value = NA_real_,
-        x_analysis_value = NA_real_,
-        analysis_transform = x_transform,
-        total_sse = NA_real_,
-        slope_before = NA_real_,
-        slope_after = NA_real_,
-        slope_change = NA_real_,
-        stringsAsFactors = FALSE
-      )
-
+      empty_res <- data.frame(sample_id = i_sample, x_value = NA_real_,
+                              x_label = NA_character_, y_value = NA_real_,
+                              x_analysis_value = NA_real_, analysis_transform = x_transform,
+                              total_sse = NA_real_, slope_before = NA_real_,
+                              slope_after = NA_real_, slope_change = NA_real_,
+                              stringsAsFactors = FALSE)
       n_point <- length(x_value)
-      if(n_point < (2 * min_segment_points - 1) ||
-         length(unique(x_value)) < (2 * min_segment_points - 1)){
+      if (n_point < (2 * min_segment_points - 1) || length(unique(x_value)) <
+          (2 * min_segment_points - 1)) {
         return(empty_res)
       }
-
       y_range <- diff(range(y_value, na.rm = TRUE))
-      if(!is.finite(y_range) || y_range <= sqrt(.Machine$double.eps)){
+      if (!is.finite(y_range) || y_range <= sqrt(.Machine$double.eps)) {
         return(empty_res)
       }
-
       x_analysis <- .transform_turning_x(x_value, method = x_transform)
-      if(any(!is.finite(x_analysis)) ||
-         length(unique(x_analysis)) < (2 * min_segment_points - 1)){
+      if (any(!is.finite(x_analysis)) || length(unique(x_analysis)) <
+          (2 * min_segment_points - 1)) {
         return(empty_res)
       }
-      y_norm <- (y_value - min(y_value, na.rm = TRUE)) / y_range
-
-      candidate_idx <- seq.int(
-        from = min_segment_points,
-        to = n_point - min_segment_points + 1
-      )
-
-      candidate_res <- lapply(candidate_idx, function(k){
+      y_norm <- (y_value - min(y_value, na.rm = TRUE))/y_range
+      candidate_idx <- seq.int(from = min_segment_points,
+                               to = n_point - min_segment_points + 1)
+      candidate_res <- lapply(candidate_idx, function(k) {
         before_idx <- seq_len(k)
         after_idx <- k:n_point
-
-        fit_before <- tryCatch(
-          stats::lm(y_norm[before_idx] ~ x_analysis[before_idx]),
-          error = function(e) NULL
-        )
-        fit_after <- tryCatch(
-          stats::lm(y_norm[after_idx] ~ x_analysis[after_idx]),
-          error = function(e) NULL
-        )
-
-        if(is.null(fit_before) || is.null(fit_after)){
+        fit_before <- tryCatch(stats::lm(y_norm[before_idx] ~
+                                           x_analysis[before_idx]), error = function(e) NULL)
+        fit_after <- tryCatch(stats::lm(y_norm[after_idx] ~
+                                          x_analysis[after_idx]), error = function(e) NULL)
+        if (is.null(fit_before) || is.null(fit_after)) {
           return(NULL)
         }
-
         slope_before <- unname(stats::coef(fit_before)[2])
         slope_after <- unname(stats::coef(fit_after)[2])
-        total_sse <- sum(stats::residuals(fit_before)^2, na.rm = TRUE) +
-          sum(stats::residuals(fit_after)^2, na.rm = TRUE)
-
-        if(!all(is.finite(c(total_sse, slope_before, slope_after)))){
+        total_sse <- sum(stats::residuals(fit_before)^2,
+                         na.rm = TRUE) + sum(stats::residuals(fit_after)^2,
+                                             na.rm = TRUE)
+        if (!all(is.finite(c(total_sse, slope_before,
+                             slope_after)))) {
           return(NULL)
         }
-
-        data.frame(
-          index = k,
-          total_sse = total_sse,
-          slope_before = slope_before,
-          slope_after = slope_after,
-          slope_change = abs(slope_after - slope_before),
-          stringsAsFactors = FALSE
-        )
+        data.frame(index = k, total_sse = total_sse,
+                   slope_before = slope_before, slope_after = slope_after,
+                   slope_change = abs(slope_after - slope_before),
+                   stringsAsFactors = FALSE)
       })
-
       candidate_res <- bind_rows(candidate_res)
-      if(nrow(candidate_res) == 0){
+      if (nrow(candidate_res) == 0) {
         return(empty_res)
       }
-
       candidate_use <- candidate_res
-      if(prefer_flattening){
-        flattening_res <- candidate_res %>%
-          filter(
-            slope_before < slope_after,
-            abs(slope_before) > abs(slope_after)
-          )
-        if(nrow(flattening_res) > 0){
+      if (prefer_flattening) {
+        flattening_res <- candidate_res %>% filter(slope_before <
+                                                     slope_after, abs(slope_before) > abs(slope_after))
+        if (nrow(flattening_res) > 0) {
           candidate_use <- flattening_res
         }
       }
-
       min_sse <- min(candidate_use$total_sse, na.rm = TRUE)
-      sse_tolerance <- max(1e-12, abs(min_sse) * 1e-8)
-      best_pool <- candidate_use %>%
-        filter(total_sse <= min_sse + sse_tolerance) %>%
-        arrange(desc(slope_change), index)
-
+      sse_tolerance <- max(1e-12, abs(min_sse) * 1e-08)
+      best_pool <- candidate_use %>% filter(total_sse <=
+                                              min_sse + sse_tolerance) %>% arrange(desc(slope_change),
+                                                                                   index)
       best_row <- best_pool[1, , drop = FALSE]
       best_idx <- best_row$index[1]
-
-      data.frame(
-        sample_id = i_sample,
-        x_value = x_value[best_idx],
-        x_label = x_label[best_idx],
-        y_value = y_value[best_idx],
-        x_analysis_value = x_analysis[best_idx],
-        analysis_transform = x_transform,
-        total_sse = best_row$total_sse[1],
-        slope_before = best_row$slope_before[1],
-        slope_after = best_row$slope_after[1],
-        slope_change = best_row$slope_change[1],
-        stringsAsFactors = FALSE
-      )
+      data.frame(sample_id = i_sample, x_value = x_value[best_idx],
+                 x_label = x_label[best_idx], y_value = y_value[best_idx],
+                 x_analysis_value = x_analysis[best_idx], analysis_transform = x_transform,
+                 total_sse = best_row$total_sse[1], slope_before = best_row$slope_before[1],
+                 slope_after = best_row$slope_after[1], slope_change = best_row$slope_change[1],
+                 stringsAsFactors = FALSE)
     })
-
-    bind_rows(res) %>%
-      filter(
-        is.finite(x_value),
-        is.finite(y_value),
-        is.finite(total_sse)
-      )
+    bind_rows(res) %>% filter(is.finite(x_value), is.finite(y_value),
+                              is.finite(total_sse))
   }
-
-  # Method 2: curvature of a smoothing spline. y is normalized to [0, 1].
-  # x uses the selected internal analysis transformation: original min-max scale,
-  # log2(x + 1) followed by min-max scaling, or z-score standardization.
-  # For y = f(x), curvature is |f''(x)| / (1 + f'(x)^2)^(3/2). Candidate points
-  # near both ends are excluded. For decreasing curves, points with f'(x) < 0
-  # and f''(x) > 0 are preferred because they represent rapid decline followed
-  # by flattening; if no such point exists, the maximum absolute curvature is used.
-  .find_curvature_turning_point <- function(
-    plot_data, x_col, y_col,
-    x_label_col = NULL,
-    sample_col = "sample_id",
-    min_edge_points = 3,
-    spar = 0.6,
-    prefer_flattening = TRUE,
-    x_transform = "none"
-  ){
+  .find_curvature_turning_point <- function(plot_data, x_col,
+                                            y_col, x_label_col = NULL, sample_col = "sample_id",
+                                            min_edge_points = 3, spar = 0.6, prefer_flattening = TRUE,
+                                            x_transform = "none") {
     sample_vec <- unique(as.character(plot_data[[sample_col]]))
-
-    res <- lapply(sample_vec, function(i_sample){
-      i_data <- plot_data[
-        as.character(plot_data[[sample_col]]) == i_sample,
-        , drop = FALSE
-      ]
-
+    res <- lapply(sample_vec, function(i_sample) {
+      i_data <- plot_data[as.character(plot_data[[sample_col]]) ==
+                            i_sample, , drop = FALSE]
       x_value <- as.numeric(i_data[[x_col]])
       y_value <- as.numeric(i_data[[y_col]])
-      if(is.null(x_label_col)){
+      if (is.null(x_label_col)) {
         x_label <- format(x_value, trim = TRUE, scientific = FALSE)
-      }else{
+      }
+      else {
         x_label <- as.character(i_data[[x_label_col]])
       }
-
       keep_idx <- is.finite(x_value) & is.finite(y_value)
       x_value <- x_value[keep_idx]
       y_value <- y_value[keep_idx]
       x_label <- x_label[keep_idx]
-
       order_idx <- order(x_value)
       x_value <- x_value[order_idx]
       y_value <- y_value[order_idx]
       x_label <- x_label[order_idx]
-
-      empty_res <- data.frame(
-        sample_id = i_sample,
-        x_value = NA_real_,
-        x_label = NA_character_,
-        y_value = NA_real_,
-        x_analysis_value = NA_real_,
-        analysis_transform = x_transform,
-        smooth_y = NA_real_,
-        curvature = NA_real_,
-        first_derivative = NA_real_,
-        second_derivative = NA_real_,
-        spar = spar,
-        stringsAsFactors = FALSE
-      )
-
+      empty_res <- data.frame(sample_id = i_sample, x_value = NA_real_,
+                              x_label = NA_character_, y_value = NA_real_,
+                              x_analysis_value = NA_real_, analysis_transform = x_transform,
+                              smooth_y = NA_real_, curvature = NA_real_, first_derivative = NA_real_,
+                              second_derivative = NA_real_, spar = spar, stringsAsFactors = FALSE)
       n_point <- length(x_value)
-      if(n_point < (2 * min_edge_points - 1) ||
-         length(unique(x_value)) < (2 * min_edge_points - 1)){
+      if (n_point < (2 * min_edge_points - 1) || length(unique(x_value)) <
+          (2 * min_edge_points - 1)) {
         return(empty_res)
       }
-
       y_range <- diff(range(y_value, na.rm = TRUE))
-      if(!is.finite(y_range) || y_range <= sqrt(.Machine$double.eps)){
+      if (!is.finite(y_range) || y_range <= sqrt(.Machine$double.eps)) {
         return(empty_res)
       }
-
       x_analysis <- .transform_turning_x(x_value, method = x_transform)
-      if(any(!is.finite(x_analysis)) ||
-         length(unique(x_analysis)) < (2 * min_edge_points - 1)){
+      if (any(!is.finite(x_analysis)) || length(unique(x_analysis)) <
+          (2 * min_edge_points - 1)) {
         return(empty_res)
       }
-      y_norm <- (y_value - min(y_value, na.rm = TRUE)) / y_range
-
-      spline_fit <- tryCatch(
-        stats::smooth.spline(
-          x = x_analysis,
-          y = y_norm,
-          spar = spar,
-          all.knots = TRUE
-        ),
-        error = function(e) NULL
-      )
-      if(is.null(spline_fit)){
+      y_norm <- (y_value - min(y_value, na.rm = TRUE))/y_range
+      spline_fit <- tryCatch(stats::smooth.spline(x = x_analysis,
+                                                  y = y_norm, spar = spar, all.knots = TRUE),
+                             error = function(e) NULL)
+      if (is.null(spline_fit)) {
         return(empty_res)
       }
-
-      smooth_y_norm <- tryCatch(
-        stats::predict(spline_fit, x = x_analysis, deriv = 0)$y,
-        error = function(e) rep(NA_real_, n_point)
-      )
-      first_derivative <- tryCatch(
-        stats::predict(spline_fit, x = x_analysis, deriv = 1)$y,
-        error = function(e) rep(NA_real_, n_point)
-      )
-      second_derivative <- tryCatch(
-        stats::predict(spline_fit, x = x_analysis, deriv = 2)$y,
-        error = function(e) rep(NA_real_, n_point)
-      )
-
-      curvature <- abs(second_derivative) /
-        (1 + first_derivative^2)^(3/2)
-
-      candidate_idx <- seq.int(
-        from = min_edge_points,
-        to = n_point - min_edge_points + 1
-      )
-      candidate_res <- data.frame(
-        index = candidate_idx,
-        curvature = curvature[candidate_idx],
-        first_derivative = first_derivative[candidate_idx],
-        second_derivative = second_derivative[candidate_idx],
-        stringsAsFactors = FALSE
-      ) %>%
-        filter(
-          is.finite(curvature),
-          is.finite(first_derivative),
-          is.finite(second_derivative)
-        )
-
-      if(nrow(candidate_res) == 0){
+      smooth_y_norm <- tryCatch(stats::predict(spline_fit,
+                                               x = x_analysis, deriv = 0)$y, error = function(e) rep(NA_real_,
+                                                                                                     n_point))
+      first_derivative <- tryCatch(stats::predict(spline_fit,
+                                                  x = x_analysis, deriv = 1)$y, error = function(e) rep(NA_real_,
+                                                                                                        n_point))
+      second_derivative <- tryCatch(stats::predict(spline_fit,
+                                                   x = x_analysis, deriv = 2)$y, error = function(e) rep(NA_real_,
+                                                                                                         n_point))
+      curvature <- abs(second_derivative)/(1 + first_derivative^2)^(3/2)
+      candidate_idx <- seq.int(from = min_edge_points,
+                               to = n_point - min_edge_points + 1)
+      candidate_res <- data.frame(index = candidate_idx,
+                                  curvature = curvature[candidate_idx], first_derivative = first_derivative[candidate_idx],
+                                  second_derivative = second_derivative[candidate_idx],
+                                  stringsAsFactors = FALSE) %>% filter(is.finite(curvature),
+                                                                       is.finite(first_derivative), is.finite(second_derivative))
+      if (nrow(candidate_res) == 0) {
         return(empty_res)
       }
-
       candidate_use <- candidate_res
-      if(prefer_flattening){
-        flattening_res <- candidate_res %>%
-          filter(
-            first_derivative < 0,
-            second_derivative > 0
-          )
-        if(nrow(flattening_res) > 0){
+      if (prefer_flattening) {
+        flattening_res <- candidate_res %>% filter(first_derivative <
+                                                     0, second_derivative > 0)
+        if (nrow(flattening_res) > 0) {
           candidate_use <- flattening_res
         }
       }
-
       max_curvature <- max(candidate_use$curvature, na.rm = TRUE)
-      curvature_tolerance <- max(1e-12, abs(max_curvature) * 1e-8)
-
-      # Use base-R row indexing instead of slice(). In environments where
-      # Bioconductor packages are loaded, another S4 generic named slice can
-      # mask dplyr::slice and attempt to construct an unsupported list Rle.
-      best_pool <- candidate_use[
-        candidate_use$curvature >= max_curvature - curvature_tolerance,
-        , drop = FALSE
-      ]
-      if(nrow(best_pool) == 0){
+      curvature_tolerance <- max(1e-12, abs(max_curvature) *
+                                   1e-08)
+      best_pool <- candidate_use[candidate_use$curvature >=
+                                   max_curvature - curvature_tolerance, , drop = FALSE]
+      if (nrow(best_pool) == 0) {
         return(empty_res)
       }
-      best_pool <- best_pool[order(best_pool$index), , drop = FALSE]
+      best_pool <- best_pool[order(best_pool$index), ,
+                             drop = FALSE]
       best_row <- best_pool[1, , drop = FALSE]
       best_idx <- best_row$index[1]
-
-      data.frame(
-        sample_id = i_sample,
-        x_value = x_value[best_idx],
-        x_label = x_label[best_idx],
-        y_value = y_value[best_idx],
-        x_analysis_value = x_analysis[best_idx],
-        analysis_transform = x_transform,
-        smooth_y = smooth_y_norm[best_idx] * y_range + min(y_value, na.rm = TRUE),
-        curvature = best_row$curvature[1],
-        first_derivative = best_row$first_derivative[1],
-        second_derivative = best_row$second_derivative[1],
-        spar = spar,
-        stringsAsFactors = FALSE
-      )
+      data.frame(sample_id = i_sample, x_value = x_value[best_idx],
+                 x_label = x_label[best_idx], y_value = y_value[best_idx],
+                 x_analysis_value = x_analysis[best_idx], analysis_transform = x_transform,
+                 smooth_y = smooth_y_norm[best_idx] * y_range +
+                   min(y_value, na.rm = TRUE), curvature = best_row$curvature[1],
+                 first_derivative = best_row$first_derivative[1],
+                 second_derivative = best_row$second_derivative[1],
+                 spar = spar, stringsAsFactors = FALSE)
     })
-
-    bind_rows(res) %>%
-      filter(
-        is.finite(x_value),
-        is.finite(y_value),
-        is.finite(curvature)
-      )
+    bind_rows(res) %>% filter(is.finite(x_value), is.finite(y_value),
+                              is.finite(curvature))
   }
-
-  count_turning_input <- count_distribution %>%
-    filter(as.character(Pathogen_Count) != paste0(">", max_scan_value)) %>%
-    mutate(turning_x = suppressWarnings(as.numeric(as.character(Pathogen_Count))))
-  gene_turning_input <- gene_distribution %>%
-    filter(as.character(Pathogen_GeneNum) != paste0(">", max_scan_value)) %>%
-    mutate(turning_x = suppressWarnings(as.numeric(as.character(Pathogen_GeneNum))))
-
+  count_turning_input <- count_distribution %>% filter(as.character(Pathogen_Count) !=
+                                                         paste0(">", max_scan_value)) %>% mutate(turning_x = suppressWarnings(as.numeric(as.character(Pathogen_Count))))
+  gene_turning_input <- gene_distribution %>% filter(as.character(Pathogen_GeneNum) !=
+                                                       paste0(">", max_scan_value)) %>% mutate(turning_x = suppressWarnings(as.numeric(as.character(Pathogen_GeneNum))))
   count_turning_point <- data.frame()
   gene_turning_point <- data.frame()
   threshold_turning_point <- data.frame()
@@ -1503,785 +1216,357 @@ ScanThreshold <- function(
   segmented_turning_point_stat <- data.frame()
   curvature_turning_point_stat <- data.frame()
   turning_point_stat <- data.frame()
-
-  if(detect_turning_point){
-    clog_step(paste0("Identify turning points using two-segment linear regression; x transform: ", turning_transform))
-
-    count_turning_point <- .find_segmented_turning_point(
-      plot_data = count_turning_input,
-      x_col = "turning_x",
-      y_col = "spot_num",
-      x_label_col = "Pathogen_Count",
-      min_segment_points = turning_min_points,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        Pathogen_Count = factor(x_label, levels = scan_levels),
-        xintercept = match(x_label, scan_levels)
-      )
-
-    gene_turning_point <- .find_segmented_turning_point(
-      plot_data = gene_turning_input,
-      x_col = "turning_x",
-      y_col = "spot_num",
-      x_label_col = "Pathogen_GeneNum",
-      min_segment_points = turning_min_points,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        Pathogen_GeneNum = factor(x_label, levels = scan_levels),
-        xintercept = match(x_label, scan_levels)
-      )
-
-    threshold_turning_point <- .find_segmented_turning_point(
-      plot_data = threshold_stat,
-      x_col = "threshold",
-      y_col = "pos_spot_num",
-      x_label_col = "threshold",
-      min_segment_points = turning_min_points,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        threshold = x_value,
-        xintercept = x_value
-      )
-
-    segmented_turning_point_stat <- bind_rows(
-      count_turning_point %>%
-        transmute(
-          curve = "PathogenCount_distribution",
-          sample_id = as.character(sample_id),
-          turning_x = x_label,
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "two_segment_linear_regression",
-          total_sse = total_sse,
-          slope_before = slope_before,
-          slope_after = slope_after,
-          slope_change = slope_change
-        ),
-      gene_turning_point %>%
-        transmute(
-          curve = "PathogenGeneNum_distribution",
-          sample_id = as.character(sample_id),
-          turning_x = x_label,
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "two_segment_linear_regression",
-          total_sse = total_sse,
-          slope_before = slope_before,
-          slope_after = slope_after,
-          slope_change = slope_change
-        ),
-      threshold_turning_point %>%
-        transmute(
-          curve = "PosSpotNum_threshold_curve",
-          sample_id = as.character(sample_id),
-          turning_x = format(x_value, trim = TRUE, scientific = FALSE),
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "two_segment_linear_regression",
-          total_sse = total_sse,
-          slope_before = slope_before,
-          slope_after = slope_after,
-          slope_change = slope_change
-        )
-    )
-
-    fwrite(
-      segmented_turning_point_stat,
-      file = paste0(output_dir, "TurningPoint_segmented_regression_(ScanThreshold).txt"),
-      sep = "\t",
-      quote = F,
-      col.names = T,
-      row.names = F,
-      na = "NA"
-    )
+  if (detect_turning_point) {
+    clog_step(paste0("Identify turning points using two-segment linear regression; x transform: ",
+                     turning_transform))
+    count_turning_point <- .find_segmented_turning_point(plot_data = count_turning_input,
+                                                         x_col = "turning_x", y_col = "spot_num", x_label_col = "Pathogen_Count",
+                                                         min_segment_points = turning_min_points, prefer_flattening = TRUE,
+                                                         x_transform = turning_transform) %>% mutate(sample_id = factor(sample_id,
+                                                                                                                        levels = scan_sample), Pathogen_Count = factor(x_label,
+                                                                                                                                                                       levels = count_levels), xintercept = match(x_label,
+                                                                                                                                                                                                                  count_levels))
+    gene_turning_point <- .find_segmented_turning_point(plot_data = gene_turning_input,
+                                                        x_col = "turning_x", y_col = "spot_num", x_label_col = "Pathogen_GeneNum",
+                                                        min_segment_points = turning_min_points, prefer_flattening = TRUE,
+                                                        x_transform = turning_transform) %>% mutate(sample_id = factor(sample_id,
+                                                                                                                       levels = scan_sample), Pathogen_GeneNum = factor(x_label,
+                                                                                                                                                                        levels = gene_levels), xintercept = match(x_label,
+                                                                                                                                                                                                                  gene_levels))
+    threshold_turning_point <- .find_segmented_turning_point(plot_data = threshold_stat,
+                                                             x_col = "threshold", y_col = "pos_spot_num", x_label_col = "threshold",
+                                                             min_segment_points = turning_min_points, prefer_flattening = TRUE,
+                                                             x_transform = turning_transform) %>% mutate(sample_id = factor(sample_id,
+                                                                                                                            levels = scan_sample), threshold = x_value, xintercept = x_value)
+    segmented_turning_point_stat <- bind_rows(count_turning_point %>%
+                                                transmute(curve = "PathogenCount_distribution",
+                                                          sample_id = as.character(sample_id), turning_x = x_label,
+                                                          turning_y = y_value, analysis_x = x_analysis_value,
+                                                          analysis_transform = analysis_transform, method = "two_segment_linear_regression",
+                                                          total_sse = total_sse, slope_before = slope_before,
+                                                          slope_after = slope_after, slope_change = slope_change),
+                                              gene_turning_point %>% transmute(curve = "PathogenGeneNum_distribution",
+                                                                               sample_id = as.character(sample_id), turning_x = x_label,
+                                                                               turning_y = y_value, analysis_x = x_analysis_value,
+                                                                               analysis_transform = analysis_transform, method = "two_segment_linear_regression",
+                                                                               total_sse = total_sse, slope_before = slope_before,
+                                                                               slope_after = slope_after, slope_change = slope_change),
+                                              threshold_turning_point %>% transmute(curve = "PosSpotNum_threshold_curve",
+                                                                                    sample_id = as.character(sample_id), turning_x = format(x_value,
+                                                                                                                                            trim = TRUE, scientific = FALSE), turning_y = y_value,
+                                                                                    analysis_x = x_analysis_value, analysis_transform = analysis_transform,
+                                                                                    method = "two_segment_linear_regression", total_sse = total_sse,
+                                                                                    slope_before = slope_before, slope_after = slope_after,
+                                                                                    slope_change = slope_change))
+    fwrite(segmented_turning_point_stat, file = paste0(output_dir,
+                                                       "TurningPoint_segmented_regression_(ScanThreshold).txt"),
+           sep = "\t", quote = F, col.names = T, row.names = F,
+           na = "NA")
   }
-
-  if(detect_curvature){
-    clog_step(paste0("Identify turning points using smoothing-spline curvature; x transform: ", turning_transform))
-
-    count_curvature_point <- .find_curvature_turning_point(
-      plot_data = count_turning_input,
-      x_col = "turning_x",
-      y_col = "spot_num",
-      x_label_col = "Pathogen_Count",
-      min_edge_points = curvature_min_points,
-      spar = curvature_spar,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        Pathogen_Count = factor(x_label, levels = scan_levels),
-        xintercept = match(x_label, scan_levels)
-      )
-
-    gene_curvature_point <- .find_curvature_turning_point(
-      plot_data = gene_turning_input,
-      x_col = "turning_x",
-      y_col = "spot_num",
-      x_label_col = "Pathogen_GeneNum",
-      min_edge_points = curvature_min_points,
-      spar = curvature_spar,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        Pathogen_GeneNum = factor(x_label, levels = scan_levels),
-        xintercept = match(x_label, scan_levels)
-      )
-
-    threshold_curvature_point <- .find_curvature_turning_point(
-      plot_data = threshold_stat,
-      x_col = "threshold",
-      y_col = "pos_spot_num",
-      x_label_col = "threshold",
-      min_edge_points = curvature_min_points,
-      spar = curvature_spar,
-      prefer_flattening = TRUE,
-      x_transform = turning_transform
-    ) %>%
-      mutate(
-        sample_id = factor(sample_id, levels = scan_sample),
-        threshold = x_value,
-        xintercept = x_value
-      )
-
-    curvature_turning_point_stat <- bind_rows(
-      count_curvature_point %>%
-        transmute(
-          curve = "PathogenCount_distribution",
-          sample_id = as.character(sample_id),
-          turning_x = x_label,
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "smoothing_spline_curvature",
-          smooth_y = smooth_y,
-          curvature = curvature,
-          first_derivative = first_derivative,
-          second_derivative = second_derivative,
-          spar = spar
-        ),
-      gene_curvature_point %>%
-        transmute(
-          curve = "PathogenGeneNum_distribution",
-          sample_id = as.character(sample_id),
-          turning_x = x_label,
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "smoothing_spline_curvature",
-          smooth_y = smooth_y,
-          curvature = curvature,
-          first_derivative = first_derivative,
-          second_derivative = second_derivative,
-          spar = spar
-        ),
-      threshold_curvature_point %>%
-        transmute(
-          curve = "PosSpotNum_threshold_curve",
-          sample_id = as.character(sample_id),
-          turning_x = format(x_value, trim = TRUE, scientific = FALSE),
-          turning_y = y_value,
-          analysis_x = x_analysis_value,
-          analysis_transform = analysis_transform,
-          method = "smoothing_spline_curvature",
-          smooth_y = smooth_y,
-          curvature = curvature,
-          first_derivative = first_derivative,
-          second_derivative = second_derivative,
-          spar = spar
-        )
-    )
-
-    fwrite(
-      curvature_turning_point_stat,
-      file = paste0(output_dir, "TurningPoint_curvature_(ScanThreshold).txt"),
-      sep = "\t",
-      quote = F,
-      col.names = T,
-      row.names = F,
-      na = "NA"
-    )
+  if (detect_curvature) {
+    clog_step(paste0("Identify turning points using smoothing-spline curvature; x transform: ",
+                     turning_transform))
+    count_curvature_point <- .find_curvature_turning_point(plot_data = count_turning_input,
+                                                           x_col = "turning_x", y_col = "spot_num", x_label_col = "Pathogen_Count",
+                                                           min_edge_points = curvature_min_points, spar = curvature_spar,
+                                                           prefer_flattening = TRUE, x_transform = turning_transform) %>%
+      mutate(sample_id = factor(sample_id, levels = scan_sample),
+             Pathogen_Count = factor(x_label, levels = count_levels),
+             xintercept = match(x_label, count_levels))
+    gene_curvature_point <- .find_curvature_turning_point(plot_data = gene_turning_input,
+                                                          x_col = "turning_x", y_col = "spot_num", x_label_col = "Pathogen_GeneNum",
+                                                          min_edge_points = curvature_min_points, spar = curvature_spar,
+                                                          prefer_flattening = TRUE, x_transform = turning_transform) %>%
+      mutate(sample_id = factor(sample_id, levels = scan_sample),
+             Pathogen_GeneNum = factor(x_label, levels = gene_levels),
+             xintercept = match(x_label, gene_levels))
+    threshold_curvature_point <- .find_curvature_turning_point(plot_data = threshold_stat,
+                                                               x_col = "threshold", y_col = "pos_spot_num", x_label_col = "threshold",
+                                                               min_edge_points = curvature_min_points, spar = curvature_spar,
+                                                               prefer_flattening = TRUE, x_transform = turning_transform) %>%
+      mutate(sample_id = factor(sample_id, levels = scan_sample),
+             threshold = x_value, xintercept = x_value)
+    curvature_turning_point_stat <- bind_rows(count_curvature_point %>%
+                                                transmute(curve = "PathogenCount_distribution",
+                                                          sample_id = as.character(sample_id), turning_x = x_label,
+                                                          turning_y = y_value, analysis_x = x_analysis_value,
+                                                          analysis_transform = analysis_transform, method = "smoothing_spline_curvature",
+                                                          smooth_y = smooth_y, curvature = curvature,
+                                                          first_derivative = first_derivative, second_derivative = second_derivative,
+                                                          spar = spar), gene_curvature_point %>% transmute(curve = "PathogenGeneNum_distribution",
+                                                                                                           sample_id = as.character(sample_id), turning_x = x_label,
+                                                                                                           turning_y = y_value, analysis_x = x_analysis_value,
+                                                                                                           analysis_transform = analysis_transform, method = "smoothing_spline_curvature",
+                                                                                                           smooth_y = smooth_y, curvature = curvature, first_derivative = first_derivative,
+                                                                                                           second_derivative = second_derivative, spar = spar),
+                                              threshold_curvature_point %>% transmute(curve = "PosSpotNum_threshold_curve",
+                                                                                      sample_id = as.character(sample_id), turning_x = format(x_value,
+                                                                                                                                              trim = TRUE, scientific = FALSE), turning_y = y_value,
+                                                                                      analysis_x = x_analysis_value, analysis_transform = analysis_transform,
+                                                                                      method = "smoothing_spline_curvature", smooth_y = smooth_y,
+                                                                                      curvature = curvature, first_derivative = first_derivative,
+                                                                                      second_derivative = second_derivative, spar = spar))
+    fwrite(curvature_turning_point_stat, file = paste0(output_dir,
+                                                       "TurningPoint_curvature_(ScanThreshold).txt"), sep = "\t",
+           quote = F, col.names = T, row.names = F, na = "NA")
   }
-
-  turning_point_stat <- bind_rows(
-    segmented_turning_point_stat,
-    curvature_turning_point_stat
-  )
-  if(nrow(turning_point_stat) > 0){
-    fwrite(
-      turning_point_stat,
-      file = paste0(output_dir, "TurningPoint_all_methods_(ScanThreshold).txt"),
-      sep = "\t",
-      quote = F,
-      col.names = T,
-      row.names = F,
-      na = "NA"
-    )
+  turning_point_stat <- bind_rows(segmented_turning_point_stat,
+                                  curvature_turning_point_stat)
+  if (nrow(turning_point_stat) > 0) {
+    fwrite(turning_point_stat, file = paste0(output_dir,
+                                             "TurningPoint_all_methods_(ScanThreshold).txt"),
+           sep = "\t", quote = F, col.names = T, row.names = F,
+           na = "NA")
   }
-
   turning_method_levels <- c("Segmented regression", "Curvature")
-  turning_method_colors <- c(
-    "Segmented regression" = "#D73027",
-    "Curvature" = "#009E73"
-  )
-  turning_method_linetypes <- c(
-    "Segmented regression" = "dashed",
-    "Curvature" = "dotdash"
-  )
-
-  # >>> Prepare plot markers and labels
-  # Labels are placed at two fixed relative heights within each facet so that
-  # segmented-regression and curvature annotations remain readable even when
-  # their x positions are identical or very close.
-  .format_plot_value <- function(x, digits = 4, scientific = FALSE){
-    ifelse(
-      is.finite(x),
-      format(signif(x, digits), trim = TRUE, scientific = scientific),
-      "NA"
-    )
+  turning_method_colors <- c(`Segmented regression` = "#D73027",
+                             Curvature = "#009E73")
+  turning_method_linetypes <- c(`Segmented regression` = "dashed",
+                                Curvature = "dotdash")
+  .format_plot_value <- function(x, digits = 4, scientific = FALSE) {
+    ifelse(is.finite(x), format(signif(x, digits), trim = TRUE,
+                                scientific = scientific), "NA")
   }
-
-  curvature_scale_label <- switch(
-    turning_transform,
-    none = "kappa(norm-x)",
-    log2 = "kappa(log2-x)",
-    zscore = "kappa(z-x)"
-  )
-
-  count_panel_stat <- count_distribution %>%
-    group_by(sample_id) %>%
-    summarise(
-      panel_y_max = max(spot_num, na.rm = TRUE),
-      panel_x_mid = (length(scan_levels) + 1) / 2,
-      .groups = "drop"
-    )
-
-  count_marker <- bind_rows(
-    if(nrow(count_turning_point) > 0){
-      count_turning_point %>%
-        transmute(
-          sample_id = sample_id,
-          Pathogen_Count = Pathogen_Count,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = NA_real_,
-          method = "Segmented regression",
-          plot_label = paste0(
-            "Segmented\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value)
-          )
-        )
-    }else{
-      data.frame()
-    },
-    if(nrow(count_curvature_point) > 0){
-      count_curvature_point %>%
-        transmute(
-          sample_id = sample_id,
-          Pathogen_Count = Pathogen_Count,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = curvature,
-          method = "Curvature",
-          plot_label = paste0(
-            "Curvature\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value),
-            "\n", curvature_scale_label, " = ", .format_plot_value(curvature, scientific = TRUE)
-          )
-        )
-    }else{
-      data.frame()
-    }
-  )
-  if(nrow(count_marker) > 0){
-    count_marker <- count_marker %>%
-      mutate(method = factor(method, levels = turning_method_levels)) %>%
-      left_join(count_panel_stat, by = "sample_id") %>%
-      mutate(
-        panel_y_max = pmax(panel_y_max, 1),
-        label_y = ifelse(
-          as.character(method) == "Segmented regression",
-          panel_y_max * 1.28,
-          panel_y_max * 1.02
-        ),
-        label_hjust = ifelse(xintercept <= panel_x_mid, 0, 1)
-      )
+  curvature_scale_label <- switch(turning_transform, none = "kappa(norm-x)",
+                                  log2 = "kappa(log2-x)", zscore = "kappa(z-x)")
+  count_panel_stat <- count_distribution %>% group_by(sample_id) %>%
+    summarise(panel_y_max = max(spot_num, na.rm = TRUE),
+              panel_x_mid = (length(count_levels) + 1)/2, .groups = "drop")
+  count_marker <- bind_rows(if (nrow(count_turning_point) >
+                                0) {
+    count_turning_point %>% transmute(sample_id = sample_id,
+                                      Pathogen_Count = Pathogen_Count, xintercept = xintercept,
+                                      y_value = y_value, curvature = NA_real_, method = "Segmented regression",
+                                      plot_label = paste0("Segmented\n", "x = ", .format_plot_value(x_value),
+                                                          ", y = ", .format_plot_value(y_value)))
   }
-
-  gene_panel_stat <- gene_distribution %>%
-    group_by(sample_id) %>%
-    summarise(
-      panel_y_max = max(spot_num, na.rm = TRUE),
-      panel_x_mid = (length(scan_levels) + 1) / 2,
-      .groups = "drop"
-    )
-
-  gene_marker <- bind_rows(
-    if(nrow(gene_turning_point) > 0){
-      gene_turning_point %>%
-        transmute(
-          sample_id = sample_id,
-          Pathogen_GeneNum = Pathogen_GeneNum,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = NA_real_,
-          method = "Segmented regression",
-          plot_label = paste0(
-            "Segmented\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value)
-          )
-        )
-    }else{
-      data.frame()
-    },
-    if(nrow(gene_curvature_point) > 0){
-      gene_curvature_point %>%
-        transmute(
-          sample_id = sample_id,
-          Pathogen_GeneNum = Pathogen_GeneNum,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = curvature,
-          method = "Curvature",
-          plot_label = paste0(
-            "Curvature\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value),
-            "\n", curvature_scale_label, " = ", .format_plot_value(curvature, scientific = TRUE)
-          )
-        )
-    }else{
-      data.frame()
-    }
-  )
-  if(nrow(gene_marker) > 0){
-    gene_marker <- gene_marker %>%
-      mutate(method = factor(method, levels = turning_method_levels)) %>%
-      left_join(gene_panel_stat, by = "sample_id") %>%
-      mutate(
-        panel_y_max = pmax(panel_y_max, 1),
-        label_y = ifelse(
-          as.character(method) == "Segmented regression",
-          panel_y_max * 1.28,
-          panel_y_max * 1.02
-        ),
-        label_hjust = ifelse(xintercept <= panel_x_mid, 0, 1)
-      )
+  else {
+    data.frame()
+  }, if (nrow(count_curvature_point) > 0) {
+    count_curvature_point %>% transmute(sample_id = sample_id,
+                                        Pathogen_Count = Pathogen_Count, xintercept = xintercept,
+                                        y_value = y_value, curvature = curvature, method = "Curvature",
+                                        plot_label = paste0("Curvature\n", "x = ", .format_plot_value(x_value),
+                                                            ", y = ", .format_plot_value(y_value), "\n",
+                                                            curvature_scale_label, " = ", .format_plot_value(curvature,
+                                                                                                             scientific = TRUE)))
   }
-
-  threshold_panel_stat <- threshold_stat %>%
-    group_by(sample_id) %>%
-    summarise(
-      panel_y_max = max(pos_spot_num, na.rm = TRUE),
-      panel_x_mid = mean(range(threshold, na.rm = TRUE)),
-      .groups = "drop"
-    )
-
-  threshold_marker <- bind_rows(
-    if(nrow(threshold_turning_point) > 0){
-      threshold_turning_point %>%
-        transmute(
-          sample_id = sample_id,
-          threshold = threshold,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = NA_real_,
-          method = "Segmented regression",
-          plot_label = paste0(
-            "Segmented\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value)
-          )
-        )
-    }else{
-      data.frame()
-    },
-    if(nrow(threshold_curvature_point) > 0){
-      threshold_curvature_point %>%
-        transmute(
-          sample_id = sample_id,
-          threshold = threshold,
-          xintercept = xintercept,
-          y_value = y_value,
-          curvature = curvature,
-          method = "Curvature",
-          plot_label = paste0(
-            "Curvature\n",
-            "x = ", .format_plot_value(x_value),
-            ", y = ", .format_plot_value(y_value),
-            "\n", curvature_scale_label, " = ", .format_plot_value(curvature, scientific = TRUE)
-          )
-        )
-    }else{
-      data.frame()
-    }
-  )
-  if(nrow(threshold_marker) > 0){
-    threshold_marker <- threshold_marker %>%
-      mutate(method = factor(method, levels = turning_method_levels)) %>%
-      left_join(threshold_panel_stat, by = "sample_id") %>%
-      mutate(
-        panel_y_max = pmax(panel_y_max, 1),
-        label_y = ifelse(
-          as.character(method) == "Segmented regression",
-          panel_y_max * 1.28,
-          panel_y_max * 1.02
-        ),
-        label_hjust = ifelse(xintercept <= panel_x_mid, 0, 1)
-      )
+  else {
+    data.frame()
+  })
+  if (nrow(count_marker) > 0) {
+    count_marker <- count_marker %>% mutate(method = factor(method,
+                                                            levels = turning_method_levels)) %>% left_join(count_panel_stat,
+                                                                                                           by = "sample_id") %>% mutate(panel_y_max = pmax(panel_y_max,
+                                                                                                                                                           1), label_y = ifelse(as.character(method) == "Segmented regression",
+                                                                                                                                                                                panel_y_max * 1.28, panel_y_max * 1.02), label_hjust = ifelse(xintercept <=
+                                                                                                                                                                                                                                                panel_x_mid, 0, 1))
   }
-
-  #>>> Plot pathogen count distribution
+  gene_panel_stat <- gene_distribution %>% group_by(sample_id) %>%
+    summarise(panel_y_max = max(spot_num, na.rm = TRUE),
+              panel_x_mid = (length(gene_levels) + 1)/2, .groups = "drop")
+  gene_marker <- bind_rows(if (nrow(gene_turning_point) >
+                               0) {
+    gene_turning_point %>% transmute(sample_id = sample_id,
+                                     Pathogen_GeneNum = Pathogen_GeneNum, xintercept = xintercept,
+                                     y_value = y_value, curvature = NA_real_, method = "Segmented regression",
+                                     plot_label = paste0("Segmented\n", "x = ", .format_plot_value(x_value),
+                                                         ", y = ", .format_plot_value(y_value)))
+  }
+  else {
+    data.frame()
+  }, if (nrow(gene_curvature_point) > 0) {
+    gene_curvature_point %>% transmute(sample_id = sample_id,
+                                       Pathogen_GeneNum = Pathogen_GeneNum, xintercept = xintercept,
+                                       y_value = y_value, curvature = curvature, method = "Curvature",
+                                       plot_label = paste0("Curvature\n", "x = ", .format_plot_value(x_value),
+                                                           ", y = ", .format_plot_value(y_value), "\n",
+                                                           curvature_scale_label, " = ", .format_plot_value(curvature,
+                                                                                                            scientific = TRUE)))
+  }
+  else {
+    data.frame()
+  })
+  if (nrow(gene_marker) > 0) {
+    gene_marker <- gene_marker %>% mutate(method = factor(method,
+                                                          levels = turning_method_levels)) %>% left_join(gene_panel_stat,
+                                                                                                         by = "sample_id") %>% mutate(panel_y_max = pmax(panel_y_max,
+                                                                                                                                                         1), label_y = ifelse(as.character(method) == "Segmented regression",
+                                                                                                                                                                              panel_y_max * 1.28, panel_y_max * 1.02), label_hjust = ifelse(xintercept <=
+                                                                                                                                                                                                                                              panel_x_mid, 0, 1))
+  }
+  threshold_panel_stat <- threshold_stat %>% group_by(sample_id) %>%
+    summarise(panel_y_max = max(pos_spot_num, na.rm = TRUE),
+              panel_x_mid = mean(range(threshold, na.rm = TRUE)),
+              .groups = "drop")
+  threshold_marker <- bind_rows(if (nrow(threshold_turning_point) >
+                                    0) {
+    threshold_turning_point %>% transmute(sample_id = sample_id,
+                                          threshold = threshold, xintercept = xintercept,
+                                          y_value = y_value, curvature = NA_real_, method = "Segmented regression",
+                                          plot_label = paste0("Segmented\n", "x = ", .format_plot_value(x_value),
+                                                              ", y = ", .format_plot_value(y_value)))
+  }
+  else {
+    data.frame()
+  }, if (nrow(threshold_curvature_point) > 0) {
+    threshold_curvature_point %>% transmute(sample_id = sample_id,
+                                            threshold = threshold, xintercept = xintercept,
+                                            y_value = y_value, curvature = curvature, method = "Curvature",
+                                            plot_label = paste0("Curvature\n", "x = ", .format_plot_value(x_value),
+                                                                ", y = ", .format_plot_value(y_value), "\n",
+                                                                curvature_scale_label, " = ", .format_plot_value(curvature,
+                                                                                                                 scientific = TRUE)))
+  }
+  else {
+    data.frame()
+  })
+  if (nrow(threshold_marker) > 0) {
+    threshold_marker <- threshold_marker %>% mutate(method = factor(method,
+                                                                    levels = turning_method_levels)) %>% left_join(threshold_panel_stat,
+                                                                                                                   by = "sample_id") %>% mutate(panel_y_max = pmax(panel_y_max,
+                                                                                                                                                                   1), label_y = ifelse(as.character(method) == "Segmented regression",
+                                                                                                                                                                                        panel_y_max * 1.28, panel_y_max * 1.02), label_hjust = ifelse(xintercept <=
+                                                                                                                                                                                                                                                        panel_x_mid, 0, 1))
+  }
   clog_step("Plot pathogen counts frequency distribution")
-  p_count <- ggplot( count_distribution, aes( x = Pathogen_Count, y = spot_num, group = 1 ) ) +
-    geom_line( linewidth = 0.9, color = "#2C7FB8" ) +
-    geom_point( size = 2, color = "#2C7FB8" ) +
-    facet_wrap( ~sample_id, ncol = 3, scales = "free_y" ) +
-    labs(
-      title = "Pathogen counts frequency distribution in spots",
-      subtitle = paste0( "Number of pathogen genes: ", len_feat ),
-      x = "Pathogen counts per spot",
-      y = "Number of spots"
-    ) +
-    theme_test() +
-    scale_x_discrete( breaks = scan_axis_breaks ) +
-    scale_y_continuous( expand = expansion( mult = c(0.05, 0.42) ) ) +
-    theme(
-      plot.title = element_text( hjust = 0.5 ),
-      plot.subtitle = element_text( hjust = 0.5 ),
-      axis.text.x = element_text( angle = 45, hjust = 1 ),
-      strip.background = element_rect( fill = "grey95" ),
-      plot.margin = margin(8, 18, 8, 8)
-    )
-  if(nrow(count_marker) > 0){
-    p_count <- p_count +
-      geom_vline(
-        data = count_marker,
-        aes(
-          xintercept = xintercept,
-          color = method,
-          linetype = method
-        ),
-        linewidth = 0.8,
-        inherit.aes = FALSE
-      ) +
-      geom_point(
-        data = count_marker,
-        aes(
-          x = Pathogen_Count,
-          y = y_value,
-          color = method
-        ),
-        shape = 21,
-        fill = "white",
-        size = 2.8,
-        stroke = 0.9,
-        inherit.aes = FALSE
-      ) +
-      geom_label(
-        data = count_marker,
-        aes(
-          x = Pathogen_Count,
-          y = label_y,
-          label = plot_label,
-          color = method,
-          hjust = label_hjust
-        ),
-        fill = "white",
-        size = 2.45,
-        linewidth = 0.25,
-        lineheight = 0.9,
-        vjust = 0.5,
-        show.legend = FALSE,
-        inherit.aes = FALSE
-      ) +
-      scale_color_manual(
-        name = "Turning-point method",
-        values = turning_method_colors
-      ) +
-      scale_linetype_manual(
-        name = "Turning-point method",
-        values = turning_method_linetypes
-      )
+  p_count <- ggplot(count_distribution, aes(x = Pathogen_Count,
+                                            y = spot_num, group = 1)) + geom_line(linewidth = 0.9,
+                                                                                  color = "#2C7FB8") + geom_point(size = 2, color = "#2C7FB8") +
+    facet_wrap(~sample_id, ncol = 3, scales = "free_y") +
+    labs(title = "Pathogen counts frequency distribution in spots",
+         subtitle = paste0("Number of pathogen genes: ",
+                           len_feat), x = "Pathogen counts per spot", y = "Number of spots") +
+    theme_test() + scale_x_discrete(breaks = count_axis_breaks) +
+    scale_y_continuous(expand = expansion(mult = c(0.05,
+                                                   0.42))) + theme(plot.title = element_text(hjust = 0.5),
+                                                                   plot.subtitle = element_text(hjust = 0.5), axis.text.x = element_text(angle = 45,
+                                                                                                                                         hjust = 1), strip.background = element_rect(fill = "grey95"),
+                                                                   plot.margin = margin(8, 18, 8, 8))
+  if (nrow(count_marker) > 0) {
+    p_count <- p_count + geom_vline(data = count_marker,
+                                    aes(xintercept = xintercept, color = method, linetype = method),
+                                    linewidth = 0.8, inherit.aes = FALSE) + geom_point(data = count_marker,
+                                                                                       aes(x = Pathogen_Count, y = y_value, color = method),
+                                                                                       shape = 21, fill = "white", size = 2.8, stroke = 0.9,
+                                                                                       inherit.aes = FALSE) + geom_label(data = count_marker,
+                                                                                                                         aes(x = Pathogen_Count, y = label_y, label = plot_label,
+                                                                                                                             color = method, hjust = label_hjust), fill = "white",
+                                                                                                                         size = 2.45, linewidth = 0.25, lineheight = 0.9,
+                                                                                                                         vjust = 0.5, show.legend = FALSE, inherit.aes = FALSE) +
+      scale_color_manual(name = "Turning-point method",
+                         values = turning_method_colors) + scale_linetype_manual(name = "Turning-point method",
+                                                                                 values = turning_method_linetypes)
   }
-  panel_num <- length( scan_sample )
-  if(panel_num < 3 ){
+  panel_num <- length(scan_sample)
+  if (panel_num < 3) {
     plot_width = panel_num * 3 + 4
-  }else{
+  }
+  else {
     plot_width = 10
   }
-  ggsave(
-    p_count,
-    filename = paste0( photo_dir, "PathogenCount_distribution_(ScanThreshold).pdf" ),
-    width = plot_width,
-    height = 3.5*ceiling( panel_num/3 ) + 0.5,
-    limitsize = FALSE
-  )
-
-  #>>> Plot pathogen count histogram by sample using .Plot_histgram
+  ggsave(p_count, filename = paste0(photo_dir, "PathogenCount_distribution_(ScanThreshold).pdf"),
+         width = plot_width, height = 3.5 * ceiling(panel_num/3) +
+           0.5, limitsize = FALSE)
   clog_step("Plot pathogen count histogram by sample with positive-spot quantiles")
-
-  count_hist_data <- bind_rows(
-    #> all samples combined
-    spot_count_df %>%
-      transmute(
-        feature = "All",
-        exp_pos = Pathogen_Count,
-        basic_thres_value = 0
-      ),
-
-    #> each sample separately
-    spot_count_df %>%
-      transmute(
-        feature = as.character(sample_id),
-        exp_pos = Pathogen_Count,
-        basic_thres_value = 0
-      )
-  ) %>%
-    mutate(
-      feature = factor(feature, levels = scan_sample)
-    )
-
-  p_count_hist <- .Plot_histgram(
-    plot_data = count_hist_data,
-    samp_colnm = NULL,
-    col = "#99C5E3",
-    title = "Pathogen count distribution in spots",
-    subtitle = paste0(
-      "Quantiles are calculated separately from Pathogen_Count > 0 spots; ",
-      "total pathogen genes: ", len_feat
-    )
-  ) +
-    labs(
-      x = "Pathogen counts per spot",
-      y = "Spot number"
-    )
-
-  ggsave(
-    p_count_hist,
-    filename = paste0( photo_dir, "PathogenCount_histgram_(ScanThreshold).pdf" ),
-    width = ifelse(length(scan_sample) <= 4, 4 * length(scan_sample), 16),
-    height = 3.5 * ceiling(length(scan_sample) / 4) + 0.5,
-    limitsize = FALSE
-  )
-
-  #>>> Plot pathogen gene number distribution
+  count_hist_data <- bind_rows(spot_count_df %>% transmute(feature = "All",
+                                                           exp_pos = Pathogen_Count, basic_thres_value = 0), spot_count_df %>%
+                                 transmute(feature = as.character(sample_id), exp_pos = Pathogen_Count,
+                                           basic_thres_value = 0)) %>% mutate(feature = factor(feature,
+                                                                                               levels = scan_sample))
+  p_count_hist <- .Plot_histgram(plot_data = count_hist_data,
+                                 samp_colnm = NULL, col = "#99C5E3", title = "Pathogen count distribution in spots",
+                                 subtitle = paste0("Quantiles are calculated separately from Pathogen_Count > 0 spots; ",
+                                                   "total pathogen genes: ", len_feat)) + labs(x = "Pathogen counts per spot",
+                                                                                               y = "Spot number")
+  ggsave(p_count_hist, filename = paste0(photo_dir, "PathogenCount_histgram_(ScanThreshold).pdf"),
+         width = ifelse(length(scan_sample) <= 4, 4 * length(scan_sample),
+                        16), height = 3.5 * ceiling(length(scan_sample)/4) +
+           0.5, limitsize = FALSE)
   clog_step("Plot pathogen gene number frequency distribution")
-  p_gene <- ggplot( gene_distribution, aes( x = Pathogen_GeneNum, y = spot_num, group = 1 ) ) +
-    geom_line( linewidth = 0.9, color = "#D95F02" ) +
-    geom_point( size = 2, color = "#D95F02" ) +
-    facet_wrap( ~sample_id, ncol = 3, scales = "free_y" ) +
-    labs(
-      title = "Pathogen gene number frequency distribution in spots",
-      subtitle = paste0( "Total pathogen genes: ", len_feat ),
-      x = "Number of detected pathogen genes per spot",
-      y = "Number of spots"
-    ) +
-    theme_test() +
-    scale_x_discrete( breaks = scan_axis_breaks ) +
-    scale_y_continuous( expand = expansion( mult = c(0.05, 0.42) ) ) +
-    theme(
-      plot.title = element_text( hjust = 0.5 ),
-      plot.subtitle = element_text( hjust = 0.5 ),
-      axis.text.x = element_text( angle = 45, hjust = 1 ),
-      strip.background = element_rect( fill = "grey95" ),
-      plot.margin = margin(8, 18, 8, 8)
-    )
-  if(nrow(gene_marker) > 0){
-    p_gene <- p_gene +
-      geom_vline(
-        data = gene_marker,
-        aes(
-          xintercept = xintercept,
-          color = method,
-          linetype = method
-        ),
-        linewidth = 0.8,
-        inherit.aes = FALSE
-      ) +
-      geom_point(
-        data = gene_marker,
-        aes(
-          x = Pathogen_GeneNum,
-          y = y_value,
-          color = method
-        ),
-        shape = 21,
-        fill = "white",
-        size = 2.8,
-        stroke = 0.9,
-        inherit.aes = FALSE
-      ) +
-      geom_label(
-        data = gene_marker,
-        aes(
-          x = Pathogen_GeneNum,
-          y = label_y,
-          label = plot_label,
-          color = method,
-          hjust = label_hjust
-        ),
-        fill = "white",
-        size = 2.45,
-        linewidth = 0.25,
-        lineheight = 0.9,
-        vjust = 0.5,
-        show.legend = FALSE,
-        inherit.aes = FALSE
-      ) +
-      scale_color_manual(
-        name = "Turning-point method",
-        values = turning_method_colors
-      ) +
-      scale_linetype_manual(
-        name = "Turning-point method",
-        values = turning_method_linetypes
-      )
+  p_gene <- ggplot(gene_distribution, aes(x = Pathogen_GeneNum,
+                                          y = spot_num, group = 1)) + geom_line(linewidth = 0.9,
+                                                                                color = "#D95F02") + geom_point(size = 2, color = "#D95F02") +
+    facet_wrap(~sample_id, ncol = 3, scales = "free_y") +
+    labs(title = "Pathogen gene number frequency distribution in spots",
+         subtitle = paste0("Total pathogen genes: ", len_feat),
+         x = "Number of detected pathogen genes per spot",
+         y = "Number of spots") + theme_test() + scale_x_discrete(breaks = gene_axis_breaks) +
+    scale_y_continuous(expand = expansion(mult = c(0.05,
+                                                   0.42))) + theme(plot.title = element_text(hjust = 0.5),
+                                                                   plot.subtitle = element_text(hjust = 0.5), axis.text.x = element_text(angle = 45,
+                                                                                                                                         hjust = 1), strip.background = element_rect(fill = "grey95"),
+                                                                   plot.margin = margin(8, 18, 8, 8))
+  if (nrow(gene_marker) > 0) {
+    p_gene <- p_gene + geom_vline(data = gene_marker, aes(xintercept = xintercept,
+                                                          color = method, linetype = method), linewidth = 0.8,
+                                  inherit.aes = FALSE) + geom_point(data = gene_marker,
+                                                                    aes(x = Pathogen_GeneNum, y = y_value, color = method),
+                                                                    shape = 21, fill = "white", size = 2.8, stroke = 0.9,
+                                                                    inherit.aes = FALSE) + geom_label(data = gene_marker,
+                                                                                                      aes(x = Pathogen_GeneNum, y = label_y, label = plot_label,
+                                                                                                          color = method, hjust = label_hjust), fill = "white",
+                                                                                                      size = 2.45, linewidth = 0.25, lineheight = 0.9,
+                                                                                                      vjust = 0.5, show.legend = FALSE, inherit.aes = FALSE) +
+      scale_color_manual(name = "Turning-point method",
+                         values = turning_method_colors) + scale_linetype_manual(name = "Turning-point method",
+                                                                                 values = turning_method_linetypes)
   }
-  ggsave(
-    p_gene,
-    filename = paste0( photo_dir, "PathogenGeneNum_distribution_(ScanThreshold).pdf" ),
-    width = plot_width,
-    height = 3.5*ceiling( panel_num/3 ) + 0.5,
-    limitsize = FALSE
-  )
-
-  #>>> Plot positive spots under different thresholds
-  clog_step( "Plot positive spot number under different thresholds" )
-  p_threshold <- ggplot( threshold_stat, aes( x = threshold, y = pos_spot_num, group = 1 ) ) +
-    geom_line( linewidth = 0.9, color = "#756BB1" ) +
-    geom_point( size = 2, color = "#756BB1" ) +
-    facet_wrap( ~sample_id, ncol = 3, scales = "free_y" ) +
-    labs(
-      title = "Positive spot number under different pathogen count thresholds",
-      subtitle = "Positive spot: Pathogen_Count >= threshold",
-      x = "Pathogen count threshold",
-      y = "Number of positive spots"
-    ) +
-    theme_test() +
-    scale_x_continuous( breaks = threshold_axis_breaks ) +
-    scale_y_continuous( expand = expansion( mult = c(0.05, 0.42) ) ) +
-    theme(
-      plot.title = element_text( hjust = 0.5 ),
-      plot.subtitle = element_text( hjust = 0.5 ),
-      axis.text.x = element_text( angle = 45, hjust = 1 ),
-      strip.background = element_rect( fill = "grey95" ),
-      plot.margin = margin(8, 18, 8, 8)
-    )
-  if(nrow(threshold_marker) > 0){
-    p_threshold <- p_threshold +
-      geom_vline(
-        data = threshold_marker,
-        aes(
-          xintercept = xintercept,
-          color = method,
-          linetype = method
-        ),
-        linewidth = 0.8,
-        inherit.aes = FALSE
-      ) +
-      geom_point(
-        data = threshold_marker,
-        aes(
-          x = threshold,
-          y = y_value,
-          color = method
-        ),
-        shape = 21,
-        fill = "white",
-        size = 2.8,
-        stroke = 0.9,
-        inherit.aes = FALSE
-      ) +
-      geom_label(
-        data = threshold_marker,
-        aes(
-          x = threshold,
-          y = label_y,
-          label = plot_label,
-          color = method,
-          hjust = label_hjust
-        ),
-        fill = "white",
-        size = 2.45,
-        linewidth = 0.25,
-        lineheight = 0.9,
-        vjust = 0.5,
-        show.legend = FALSE,
-        inherit.aes = FALSE
-      ) +
-      scale_color_manual(
-        name = "Turning-point method",
-        values = turning_method_colors
-      ) +
-      scale_linetype_manual(
-        name = "Turning-point method",
-        values = turning_method_linetypes
-      )
+  ggsave(p_gene, filename = paste0(photo_dir, "PathogenGeneNum_distribution_(ScanThreshold).pdf"),
+         width = plot_width, height = 3.5 * ceiling(panel_num/3) +
+           0.5, limitsize = FALSE)
+  clog_step("Plot positive spot number under different thresholds")
+  p_threshold <- ggplot(threshold_stat, aes(x = threshold,
+                                            y = pos_spot_num, group = 1)) + geom_line(linewidth = 0.9,
+                                                                                      color = "#756BB1") + geom_point(size = 2, color = "#756BB1") +
+    facet_wrap(~sample_id, ncol = 3, scales = "free_y") +
+    labs(title = "Positive spot number under different pathogen count thresholds",
+         subtitle = "Positive spot: Pathogen_Count >= threshold",
+         x = "Pathogen count threshold", y = "Number of positive spots") +
+    theme_test() + scale_x_continuous(breaks = threshold_axis_breaks) +
+    scale_y_continuous(expand = expansion(mult = c(0.05,
+                                                   0.42))) + theme(plot.title = element_text(hjust = 0.5),
+                                                                   plot.subtitle = element_text(hjust = 0.5), axis.text.x = element_text(angle = 45,
+                                                                                                                                         hjust = 1), strip.background = element_rect(fill = "grey95"),
+                                                                   plot.margin = margin(8, 18, 8, 8))
+  if (nrow(threshold_marker) > 0) {
+    p_threshold <- p_threshold + geom_vline(data = threshold_marker,
+                                            aes(xintercept = xintercept, color = method, linetype = method),
+                                            linewidth = 0.8, inherit.aes = FALSE) + geom_point(data = threshold_marker,
+                                                                                               aes(x = threshold, y = y_value, color = method),
+                                                                                               shape = 21, fill = "white", size = 2.8, stroke = 0.9,
+                                                                                               inherit.aes = FALSE) + geom_label(data = threshold_marker,
+                                                                                                                                 aes(x = threshold, y = label_y, label = plot_label,
+                                                                                                                                     color = method, hjust = label_hjust), fill = "white",
+                                                                                                                                 size = 2.45, linewidth = 0.25, lineheight = 0.9,
+                                                                                                                                 vjust = 0.5, show.legend = FALSE, inherit.aes = FALSE) +
+      scale_color_manual(name = "Turning-point method",
+                         values = turning_method_colors) + scale_linetype_manual(name = "Turning-point method",
+                                                                                 values = turning_method_linetypes)
   }
-  ggsave(
-    p_threshold,
-    filename = paste0( photo_dir, "PosSpotNum_threshold_curve_(ScanThreshold).pdf" ),
-    width = plot_width,
-    height = 3.5*ceiling( panel_num/3 ) + 0.5,
-    limitsize = FALSE
-  )
-
-  # >>> Final
-  res_list <- list(
-    valid_features = valid_features,
-    scan_threshold_range = threshold_range,
-    threshold_scan_info = threshold_scan_info,
-    threshold_quantile_value = threshold_quantile_value,
-    threshold_source = threshold_source,
-    spot_count = spot_count_df,
-    count_distribution = count_distribution,
-    gene_distribution = gene_distribution,
-    threshold_stat = threshold_stat,
-    turning_point = segmented_turning_point_stat,
-    segmented_turning_point = segmented_turning_point_stat,
-    curvature_turning_point = curvature_turning_point_stat,
-    turning_point_all = turning_point_stat,
-    turning_transform = turning_transform,
-    count_turning_point = count_turning_point,
-    gene_turning_point = gene_turning_point,
-    threshold_turning_point = threshold_turning_point,
-    count_curvature_point = count_curvature_point,
-    gene_curvature_point = gene_curvature_point,
-    threshold_curvature_point = threshold_curvature_point,
-    plot_count = p_count,
-    plot_count_hist = p_count_hist,
-    plot_gene = p_gene,
-    plot_threshold = p_threshold
-  )
-  .save_function_params(
-    "ScanThreshold",
-    envir = environment(),
-    file = paste0( output_dir, "Log_function_params_(ScanThreshold).log" )
-  )
+  ggsave(p_threshold, filename = paste0(photo_dir, "PosSpotNum_threshold_curve_(ScanThreshold).pdf"),
+         width = plot_width, height = 3.5 * ceiling(panel_num/3) +
+           0.5, limitsize = FALSE)
+  res_list <- list(valid_features = valid_features, scan_threshold_range = threshold_range,
+                   threshold_scan_info = threshold_scan_info, threshold_quantile_value = threshold_quantile_value,
+                   threshold_source = threshold_source, spot_count = spot_count_df,
+                   count_distribution = count_distribution, gene_distribution = gene_distribution,
+                   threshold_stat = threshold_stat, turning_point = segmented_turning_point_stat,
+                   segmented_turning_point = segmented_turning_point_stat,
+                   curvature_turning_point = curvature_turning_point_stat,
+                   turning_point_all = turning_point_stat, turning_transform = turning_transform,
+                   count_turning_point = count_turning_point, gene_turning_point = gene_turning_point,
+                   threshold_turning_point = threshold_turning_point, count_curvature_point = count_curvature_point,
+                   gene_curvature_point = gene_curvature_point, threshold_curvature_point = threshold_curvature_point,
+                   plot_count = p_count, plot_count_hist = p_count_hist,
+                   plot_gene = p_gene, plot_threshold = p_threshold)
+  .save_function_params("ScanThreshold", envir = environment(),
+                        file = paste0(output_dir, "Log_function_params_(ScanThreshold).log"))
   clog_end()
   sink()
-  file.rename( tmp_file, paste0( output_dir, "Log_termial_output_(ScanThreshold).log" ) ) %>%
+  file.rename(tmp_file, paste0(output_dir, "Log_terminal_output_(ScanThreshold).log")) %>%
     invisible()
-  return( res_list )
+  return(res_list)
 }
 
 
@@ -2687,7 +1972,7 @@ SpotDetect_Gene <- function(
   .save_function_params("SpotDetect_Gene", envir = environment(), file = paste0(output_dir,"Log_function_params_(SpotDetect_Gene).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(SpotDetect_Gene).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(SpotDetect_Gene).log")) %>% invisible()
   return(STID_obj)
 }
 
@@ -3194,7 +2479,7 @@ SpotDetect_Geneset <- function(
   .save_function_params("SpotDetect_Geneset", envir = environment(), file = paste0(output_dir,"Log_function_params_(SpotDetect_Geneset).log") )
   clog_end()
   sink()
-  file.rename(tmp_file, paste0(output_dir,"Log_termial_output_(SpotDetect_Geneset).log")) %>% invisible()
+  file.rename(tmp_file, paste0(output_dir,"Log_terminal_output_(SpotDetect_Geneset).log")) %>% invisible()
   return(STID_obj)
 }
 
