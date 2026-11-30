@@ -16,7 +16,9 @@ CalSampCAI(
   k_neighbors = 8,
   min_agg_size = 2,
   col = COLOR_LIST[["PALETTE_WHITE_BG"]][-1],
-  return_data = FALSE
+  return_data = FALSE,
+  grp_nm = NULL,
+  dir_nm = "M3_CalSampCAI"
 )
 }
 \arguments{
@@ -46,6 +48,10 @@ CalSampCAI(
 \item{col}{Color palette for visualization (default: \code{COLOR_LIST$PALETTE_WHITE_BG[-1]})}
 
 \item{return_data}{Logical, whether to return the results list (default: FALSE)}
+
+\item{grp_nm}{Character, output group name (default: NULL, uses a timestamp)}
+
+\item{dir_nm}{Character, output directory name (default: "M3_CalSampCAI")}
 }
 \value{
 If return_data = TRUE, returns a list of results per sample; otherwise NULL
